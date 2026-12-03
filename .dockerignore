@@ -1,0 +1,9 @@
+**
+!backend
+!backend/**
+backend/.env*
+backend/vendor
+backend/node_modules
+!docs
+!docs/api
+!docs/api/openapi.yaml

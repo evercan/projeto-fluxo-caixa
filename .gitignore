@@ -1,0 +1,44 @@
+# Backend: one local .env file; keep only the shared template
+/backend/.env*
+!/backend/.env.example
+
+# Frontend: one local .env file; keep only a shared template if present
+/frontend/.env*
+!/frontend/.env.example
+
+# Backend: dependencies, generated caches and test output
+/backend/vendor/
+/backend/node_modules/
+/backend/.phpunit.cache/
+/backend/.phpunit.result.cache
+/backend/.phpactor.json
+/backend/auth.json
+/backend/storage/*.key
+/backend/storage/logs/*.log
+/backend/bootstrap/cache/*.php
+
+# Frontend: dependencies, Angular build/cache and test output
+/frontend/node_modules/
+/frontend/dist/
+/frontend/coverage/
+/frontend/.angular/
+/frontend/.cache/
+/frontend/.nx/
+
+# Load-test reports and Python-generated files
+/artifacts/
+__pycache__/
+*.py[cod]
+
+# Local environment and generated logs
+*.log
+*.tmp
+*.swp
+
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+.zed/

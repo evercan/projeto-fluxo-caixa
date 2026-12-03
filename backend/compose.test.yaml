@@ -1,0 +1,46 @@
+services:
+  db-test:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: fluxo_caixa_test
+      POSTGRES_USER: fluxo_caixa_test
+      POSTGRES_PASSWORD: fluxo_caixa_test_only
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fluxo_caixa_test -d fluxo_caixa_test"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  test:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+      target: app
+      args:
+        APP_BUILD_ENV: development
+    environment:
+      APP_ENV: testing
+      APP_DEBUG: "false"
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: pgsql
+      DB_HOST: db-test
+      DB_PORT: 5432
+      DB_DATABASE: fluxo_caixa_test
+      DB_USERNAME: fluxo_caixa_test
+      DB_PASSWORD: fluxo_caixa_test_only
+      DB_URL: ""
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      OIDC_ISSUER: ""
+      OIDC_AUDIENCE: ""
+      OIDC_JWKS_URL: ""
+      XDEBUG_MODE: ${XDEBUG_MODE:-off}
+    volumes:
+      - ./coverage:/var/www/html/coverage
+    command: ["vendor/bin/phpunit", "--configuration", "phpunit.pgsql.xml", "--no-coverage"]
+    depends_on:
+      db-test:
+        condition: service_healthy

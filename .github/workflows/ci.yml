@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  load-test-tool:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s dev-environment -p 'test_*.py'
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: CI=true npm run test:coverage
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          if-no-files-found: ignore
+
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create local-only backend configuration for Compose
+        run: cp backend/.env.example backend/.env
+      - name: Validate backend PSR-12 with Laravel Pint
+        run: docker compose -f backend/compose.yaml run --build --rm --no-deps app vendor/bin/pint --test --preset=psr12
+      - name: Prepare coverage output directory
+        run: mkdir -p backend/coverage && chmod 777 backend/coverage
+      - name: Run unit, feature, and integration suites on PostgreSQL with coverage
+        run: DB_PASSWORD=ci-test-only XDEBUG_MODE=coverage docker compose -f backend/compose.yaml -f backend/compose.test.yaml run --build --rm test vendor/bin/phpunit --configuration phpunit.pgsql.xml --coverage-clover coverage/backend-clover.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-coverage
+          path: backend/coverage/
+          if-no-files-found: ignore
+

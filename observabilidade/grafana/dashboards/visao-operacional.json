@@ -1,0 +1,117 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "min": 0, "max": 1, "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}, "mappings": [{"options": {"0": {"text": "Indisponível", "color": "red"}, "1": {"text": "Operacional", "color": "green"}}, "type": "value"}]}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "id": 1,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "single", "sort": "none"}},
+      "targets": [
+        {"expr": "probe_success{instance=\"http://web/api/v1/health/ready\"}", "legendFormat": "Aplicação (readiness)", "refId": "A"},
+        {"expr": "pg_up", "legendFormat": "Banco (PostgreSQL)", "refId": "B"}
+      ],
+      "title": "Disponibilidade",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "ms", "min": 0, "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "lineWidth": 2, "showPoints": "never"}}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "id": 2,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "desc"}},
+      "targets": [
+        {"expr": "min_over_time(probe_duration_seconds{instance=\"http://web/api/v1/health/ready\"}[150s]) * 1000", "legendFormat": "Mínimo (últimas 10 verificações)", "refId": "A"},
+        {"expr": "avg_over_time(probe_duration_seconds{instance=\"http://web/api/v1/health/ready\"}[150s]) * 1000", "legendFormat": "Média (últimas 10 verificações)", "refId": "B"},
+        {"expr": "max_over_time(probe_duration_seconds{instance=\"http://web/api/v1/health/ready\"}[150s]) * 1000", "legendFormat": "Máximo (últimas 10 verificações)", "refId": "C"},
+        {"expr": "quantile_over_time(0.95, probe_duration_seconds{instance=\"http://web/api/v1/health/ready\"}[15m]) * 1000", "legendFormat": "P95 (últimas 60 verificações)", "refId": "D"},
+        {"expr": "quantile_over_time(0.99, probe_duration_seconds{instance=\"http://web/api/v1/health/ready\"}[15m]) * 1000", "legendFormat": "P99 (últimas 60 verificações)", "refId": "E"}
+      ],
+      "title": "Tempo de resposta da verificação de readiness da API",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "loki", "uid": "loki"},
+      "description": "Conta respostas registradas pelo access log Nginx para rotas de negócio /api no intervalo selecionado. Health checks são excluídos para não inflar o total. O resultado depende da disponibilidade e retenção dos logs.",
+      "gridPos": {"h": 9, "w": 12, "x": 0, "y": 8},
+      "id": 3,
+      "options": {"displayLabels": ["name", "value", "percent"], "legend": {"displayMode": "list", "placement": "right", "showLegend": true, "values": ["value", "percent"]}, "pieType": "donut", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "tooltip": {"hideZeros": true, "mode": "single", "sort": "none"}},
+      "targets": [{"expr": "sum by (status) (count_over_time({job=\"docker\", service=\"web\"} | regexp `(?P<method>[A-Z]+) (?P<path>[^ ]+) HTTP/[0-9.]+ (?P<status>[0-9]{3}) [0-9]+` | path=~\"^/api/.*\" | path!~\"^/api/v1/health/.*\" [$__range]))", "legendFormat": "HTTP {{status}}", "queryType": "instant", "refId": "A"}],
+      "title": "Códigos HTTP nas rotas da API",
+      "type": "piechart"
+    },
+    {
+      "datasource": {"type": "loki", "uid": "loki"},
+      "description": "Percentual de respostas 5xx no access log para rotas de negócio /api durante o intervalo selecionado. Health checks e respostas 4xx são excluídos.",
+      "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1}, {"color": "red", "value": 5}]}}, "overrides": []},
+      "gridPos": {"h": 9, "w": 12, "x": 12, "y": 8},
+      "id": 4,
+      "options": {"colorMode": "value", "graphMode": "area", "justifyMode": "center", "orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name"},
+      "targets": [{"expr": "100 * sum(count_over_time({job=\"docker\", service=\"web\"} | regexp `(?P<method>[A-Z]+) (?P<path>[^ ]+) HTTP/[0-9.]+ (?P<status>[0-9]{3}) [0-9]+` | path=~\"^/api/.*\" | path!~\"^/api/v1/health/.*\" | status=~\"5..\" [$__range])) / clamp_min(sum(count_over_time({job=\"docker\", service=\"web\"} | regexp `(?P<method>[A-Z]+) (?P<path>[^ ]+) HTTP/[0-9.]+ (?P<status>[0-9]{3}) [0-9]+` | path=~\"^/api/.*\" | path!~\"^/api/v1/health/.*\" [$__range])), 1)", "queryType": "instant", "refId": "A"}],
+      "title": "Taxa de erros HTTP 5xx da API",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 70}, {"color": "red", "value": 90}]}}, "overrides": []},
+      "gridPos": {"h": 7, "w": 12, "x": 0, "y": 17},
+      "id": 5,
+      "options": {"orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "showThresholdLabels": false, "showThresholdMarkers": true},
+      "targets": [{"expr": "100 * sum(pg_stat_activity_count) / max(pg_settings_max_connections)", "legendFormat": "Conexões usadas", "refId": "A"}],
+      "title": "Uso do limite de conexões PostgreSQL",
+      "type": "gauge"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "gridPos": {"h": 7, "w": 12, "x": 12, "y": 17},
+      "id": 6,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "desc"}},
+      "targets": [{"expr": "sum by (state) (pg_stat_activity_count)", "legendFormat": "{{state}}", "refId": "A"}],
+      "title": "Conexões PostgreSQL por estado",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "gridPos": {"h": 6, "w": 12, "x": 0, "y": 24},
+      "id": 7,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "desc"}},
+      "targets": [{"expr": "redis_connected_clients", "legendFormat": "Clientes Redis", "refId": "A"}],
+      "title": "Clientes conectados ao Redis",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"h": 10, "w": 12, "x": 12, "y": 24},
+      "id": 8,
+      "options": {"dedupStrategy": "none", "enableLogDetails": true, "prettifyLogMessage": false, "showCommonLabels": false, "showLabels": true, "showTime": true, "sortOrder": "Descending", "wrapLogMessage": true},
+      "targets": [{"expr": "{job=\"docker\", service=~\"app|worker|web\"}", "refId": "A"}],
+      "title": "Logs recentes da API, worker e web",
+      "type": "logs"
+    },
+    {
+      "datasource": {"type": "datasource", "uid": "-- Grafana --"},
+      "gridPos": {"h": 3, "w": 24, "x": 0, "y": 34},
+      "id": 9,
+      "options": {"mode": "markdown", "content": "**Como ler as verificações:** Prometheus coleta a cada 15 s. Mínimo, média e máximo usam as últimas 10 verificações (150 s); P95/P99 usam até 60 amostras (15 min). São probes do endpoint de readiness e não percentis da latência de todas as requisições de negócio. Códigos HTTP e taxa 5xx vêm dos access logs Nginx das rotas `/api`."},
+      "title": "Notas de interpretação",
+      "type": "text"
+    }
+  ],
+  "refresh": "15s",
+  "schemaVersion": 41,
+  "tags": ["fluxo-caixa", "observabilidade"],
+  "templating": {"list": []},
+  "time": {"from": "now-1h", "to": "now"},
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Fluxo de Caixa | Visão operacional",
+  "uid": "fluxo-caixa-operacional",
+  "version": 2
+}

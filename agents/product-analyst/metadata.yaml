@@ -1,0 +1,19 @@
+display-name: Product Analyst
+type: agent
+capability: product-analysis
+ownership:
+  team: team-devops
+  email: evertondasilva88@gmail.com
+description: >-
+  Persona de Analista de Produto especializada em compreender necessidades do
+  negócio, decompor capacidades em features e definir requisitos funcionais e
+  não funcionais com critérios de aceite claros e verificáveis.
+tags:
+  - product-analyst
+  - product
+  - business-analysis
+  - requirements
+  - features
+version: 1.0.0
+status: experimental
+hercules-enabled: true

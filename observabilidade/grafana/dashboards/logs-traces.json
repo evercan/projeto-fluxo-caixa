@@ -1,0 +1,8 @@
+{
+  "annotations":{"list":[]},"editable":true,"graphTooltip":1,"id":null,"links":[],
+  "panels":[
+    {"datasource":{"type":"loki","uid":"loki"},"gridPos":{"h":13,"w":24,"x":0,"y":0},"id":1,"options":{"dedupStrategy":"none","enableLogDetails":true,"prettifyLogMessage":true,"showCommonLabels":false,"showLabels":true,"showTime":true,"sortOrder":"Descending","wrapLogMessage":true},"targets":[{"expr":"{job=\"docker\",service=~\"app|worker|web\"}","refId":"A"}],"title":"Logs recentes (API, worker e Nginx)","type":"logs"},
+    {"datasource":{"type":"datasource","uid":"-- Grafana --"},"gridPos":{"h":5,"w":24,"x":0,"y":13},"id":2,"options":{"mode":"markdown","content":"A API registra eventos HTTP em JSON com rota nomeada, status, duração, classe de tráfego e correlation ID. Os traces podem ser consultados na fonte Tempo após instalar e configurar instrumentação OTLP no Laravel e propagar contexto para o worker. Não use tokens, payloads financeiros ou IDs de conta em filtros/labels."},"title":"Correlação e tracing","type":"text"}
+  ],
+  "refresh":"15s","schemaVersion":41,"tags":["fluxo-caixa","logs","traces"],"templating":{"list":[]},"time":{"from":"now-1h","to":"now"},"timezone":"browser","title":"Fluxo de Caixa | Logs e Traces","uid":"fluxo-caixa-logs-traces","version":1
+}

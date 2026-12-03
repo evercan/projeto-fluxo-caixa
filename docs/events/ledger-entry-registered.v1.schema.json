@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fluxo-caixa.invalid/schemas/ledger-entry-registered.v1.schema.json",
+  "title": "LedgerEntryRegistered v1 payload",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ledger_entry_id",
+    "account_id",
+    "type",
+    "amount",
+    "currency",
+    "business_date"
+  ],
+  "properties": {
+    "ledger_entry_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "account_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "type": "string",
+      "enum": ["credit", "debit"]
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,11})\\.[0-9]{2}$",
+      "not": { "const": "0.00" }
+    },
+    "currency": {
+      "type": "string",
+      "const": "BRL"
+    },
+    "business_date": {
+      "type": "string",
+      "format": "date"
+    }
+  }
+}
