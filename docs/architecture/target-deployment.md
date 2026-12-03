@@ -5,7 +5,7 @@
 Esta é a arquitetura-alvo proposta, não uma implantação existente. AWS é o
 único provedor cloud: produção fica em `sa-east-1` (São Paulo), enquanto stage fica em `us-east-1` (N. Virginia), isolados por conta
 e recursos. Stage usa duas AZs, capacidade de pré-produção e pode ser desligado fora do horário comercial. A execução preferencial é ECS com AWS Fargate para API e worker;
-EKS só será reconsiderado se um requisito concreto exigir Kubernetes. Jenkins
+EKS só será reconsiderado se um requisito concreto exigir Kubernetes. GitHub Actions
 permanece como autoridade de CD, com controller fora do caminho de execução da
 aplicação e agents efêmeros. Stage em `us-east-1` não é recuperação regional. Para DR, escolher outra região e aprovar/exercitar RPO/RTO; uma falha em Virginia afeta o Stage.
 
@@ -31,7 +31,7 @@ flowchart LR
     ECS[ECS cluster regional<br/>Fargate tasks em múltiplas AZs]
     API[ECS Service: API Laravel<br/>mínimo 2 tasks]
     Worker[ECS Service: worker outbox<br/>escala por backlog/idade]
-    Jenkins[Jenkins CD<br/>controller + agents efêmeros]
+    GitHub Actions[GitHub Actions<br/>controller + agents efêmeros]
     RDS[(RDS PostgreSQL Multi-AZ<br/>primário transacional)]
     DR[(RDS replica regional<br/>condicional: us-east-1)]
     Redis[(ElastiCache Redis<br/>TLS e autenticação)]
@@ -45,7 +45,7 @@ flowchart LR
     API -.->|JWKS/HTTPS| IdP
     API -->|transação + outbox| RDS
     Worker -->|consome outbox e atualiza projeção| RDS
-    Jenkins -.->|deploy ECS via IAM/OIDC| ECS
+    GitHub Actions -.->|deploy ECS via IAM/OIDC| ECS
     RDS -.->|replicação assíncrona; monitorar lag| DR
     API --> Redis
     API --> Secrets
@@ -64,7 +64,7 @@ flowchart LR
 | ALB | Entrada HTTPS para o target group do ECS Service; health/readiness probes removem tasks não prontas do tráfego. |
 | API ECS Service | Mínimo de 2 tasks em AZs distintas; autoscaling por CPU/memória ou métrica de concorrência após ensaio; deployment circuit breaker e rollback habilitados. |
 | Worker ECS Service | Serviço separado, inicialmente 1 task; escala por idade/backlog da outbox. Indisponibilidade não impede gravação na outbox. |
-| Jenkins CD | Controller persistente em EC2 pequena ou serviço gerenciado compatível com a política da organização; agentes efêmeros em ECS/Fargate ou compute isolado. Deploy via IAM de curta duração, sem chaves estáticas. Não requer cluster dedicado. |
+| GitHub Actions | Controller persistente em EC2 pequena ou serviço gerenciado compatível com a política da organização; agentes efêmeros em ECS/Fargate ou compute isolado. Deploy via IAM de curta duração, sem chaves estáticas. Não requer cluster dedicado. |
 | RDS PostgreSQL | Banco gerenciado conforme requisitos de disponibilidade/carga; Multi-AZ, PITR e réplica em `us-east-1` somente após confirmar RPO/RTO e custo. |
 | ElastiCache Redis | Rate limit compartilhado e cache JWKS; TLS, autenticação e sub-redes privadas. A perda do Redis deve falhar conforme política de segurança definida, sem transformar limites por conta em limites inconsistentes entre tasks. |
 | Secrets Manager + KMS | Segredos runtime e chaves de criptografia; IAM task roles com menor privilégio, rotação e auditoria de acesso. |
@@ -72,7 +72,7 @@ flowchart LR
 
 ## Pipeline CI/CD e segurança de aplicação
 
-GitHub Actions é o CI obrigatório para PRs e branches de integração; Jenkins é
+GitHub Actions é o CI obrigatório para PRs e branches de integração; GitHub Actions é
 responsável pelo CD, construção/publicação do artefato de release, deploy em
 stage e promoção aprovada para produção. A validação rápida de PR inclui PSR-12,
 testes e build;
@@ -84,7 +84,7 @@ exposto pela aplicação em execução. As duas ferramentas foram escolhidas com
 opções de uso comunitário, evitando licença por execução no baseline, com custo
 de infraestrutura e operação considerado na estimativa.
 
-1. **SAST — SonarQube Community Build:** analisar backend e frontend no Jenkins,
+1. **SAST — SonarQube Community Build:** analisar backend e frontend no GitHub Actions,
    publicar resultados e aguardar o Quality Gate antes de gerar/promover o
    artefato. Vulnerabilidades novas Critical/High e bugs Blocker/Critical
    bloqueiam o fluxo; Security Hotspots novos exigem revisão registrada.
@@ -95,10 +95,10 @@ de infraestrutura e operação considerado na estimativa.
    tem como alvo somente stage.
 3. **Promoção:** após os gates, promover para ECS prod a mesma imagem identificada
    por digest, com aprovação humana. Relatórios SAST/DAST, commit, digest e
-   decisão de exceção ficam associados à execução do Jenkins.
+   decisão de exceção ficam associados à execução do GitHub Actions.
 
 SonarQube e ZAP são componentes da arquitetura-alvo de segurança do pipeline,
-mas ainda não estão instalados/configurados no repositório: não existe Jenkinsfile
+mas ainda não estão instalados/configurados no repositório: não existe GitHub Actionsfile
 nem endpoint de stage/credenciais de varredura definidos. A análise de branches
 além de `main` depende de edição SonarQube compatível; Community Build cobre
 `main` e PRs destinados a `main`. Ver [ADR-0017](../adr/0017-operacao-de-producao-aws.md)
@@ -108,7 +108,7 @@ procedimentos operacionais.
 O custo de licença de SonarQube Community Build e OWASP ZAP é estimado em US$ 0;
 se aprovados, contabilizar compute/storage do SonarQube e agents efêmeros. A
 [estimativa de custos](../operations/cost-estimate.md) deve usar AWS Pricing
-Calculator para ECS/Fargate, Jenkins e perfis reais de stage/prod. CDN serve
+Calculator para ECS/Fargate, GitHub Actions e perfis reais de stage/prod. CDN serve
 assets estáticos versionados; respostas financeiras e `/api/*` não são
 armazenadas em cache. Encaminhar o header
 `Authorization` ao backend sem registrá-lo nos logs da borda. O rate limit por
@@ -168,7 +168,7 @@ reconciliação e plano de cutover antes de criar um desenho de transição.
 ## Gates de entrada em produção
 
 - Provisionar ECS/Fargate para produção em `sa-east-1` e stage em `us-east-1`, com stage em uma AZ e agenda de operação, com contas,
-  VPCs, serviços e dados isolados via IaC; validar quotas, custo e IAM do Jenkins.
+  VPCs, serviços e dados isolados via IaC; validar quotas, custo e IAM do GitHub Actions.
 - Escolher/contratar o IdP OIDC e configurar issuer, audience, JWKS, scopes,
   claim de conta, redirect URIs e política de rotação.
 - Configurar DNS, certificados, AWS WAF se aprovado, cache apenas de assets e
