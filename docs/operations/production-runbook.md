@@ -7,7 +7,7 @@ provisionados. O go-live depende dos gates no final deste documento.
 
 - **Cloud:** AWS é o único provedor. Stage e produção ficam em `sa-east-1`, com
   isolamento de conta, VPC, dados, secrets e permissões. Recuperação em
-  `us-east-1` depende dos RPO/RTO aprovados.
+  Stage em Virginia não conta como DR; recuperação regional deve ser em região distinta e dependerá de RPO/RTO aprovados.
 - **Execução:** ECS com AWS Fargate é o padrão. API começa com 2 tasks em AZs
   distintas; worker é um ECS Service separado, inicialmente 1 task e escala
   guiada por idade/backlog. Validar sizing e custo no ensaio antes de ajustar.
@@ -42,7 +42,7 @@ provisionados. O go-live depende dos gates no final deste documento.
   e falha acima do limite. Jenkinsfile, credenciais, endpoint stage e contexto
   ZAP ainda precisam ser configurados; estes gates são o padrão aprovado, não
   uma integração já ativa.
-- **Recuperação:** AWS `us-east-1`, fora do caminho normal, com PostgreSQL
+- **Recuperação:** Região de DR aprovada, distinta do Stage em `us-east-1`, fora do caminho normal, com PostgreSQL
   assíncrono, imagens replicadas e IaC para provisionar ECS e serviços mínimos
   durante desastre. Stage não replica dados financeiros nem substitui DR.
 
@@ -51,7 +51,7 @@ provisionados. O go-live depende dos gates no final deste documento.
 | Sinal | Objetivo | Medição |
 | --- | --- | --- |
 | Disponibilidade API | 99,9% mensal | Probe externo a cada minuto; contar 5xx, timeout e falha de conexão; excluir 4xx esperados. |
-| Consolidado | 50 req/s por 30 min, p95 ≤ 500 ms, p99 ≤ 1 s e erro de serviço ≤ 1% | Ensaio autenticado em stage com sizing/produtos equivalentes. Teto do desafio: 5% de perda. |
+| Consolidado | 50 req/s por 30 min, p95 ≤ 500 ms, p99 ≤ 1 s e erro de serviço ≤ 1% | Ensaio autenticado em ambiente representativo em `sa-east-1`; stage padrão em Virginia serve para funcionalidade/smoke, não comprova latência brasileira. Teto do desafio: 5% de perda. |
 | Escrita confirmada | Nenhuma perda após sucesso HTTP | Lançamento e outbox no mesmo commit; clientes repetem com `Idempotency-Key`. |
 | Falha de AZ | RPO 0 para commits confirmados; RTO ≤ 30 min | Exercício semestral e após mudança de banco/rede. |
 | Perda da região AWS | RPO ≤ 15 min; RTO ≤ 4 h | Exercício semestral; medir lag da réplica e promoção. |
@@ -94,7 +94,7 @@ conexões PostgreSQL antes de aumentar réplicas.
 ## Dimensionamento ECS/Fargate
 
 - Definir CPU/memória por task da API e worker com ensaio; manter mínimo de duas
-  tasks de API em AZs distintas para produção e avaliar stage com capacidade
+  tasks de API em AZs distintas para produção; stage usa uma AZ e agenda. Para carga/latência brasileira, provisionar sizing representativo em São Paulo
   equivalente quando comprovar NFRs.
 - Configurar autoscaling de API por CPU/memória/concorrência e worker por idade
   da outbox; limitar concorrência em função do pool de conexões PostgreSQL.
