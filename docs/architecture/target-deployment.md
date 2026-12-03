@@ -3,12 +3,11 @@
 ## Estado e premissas
 
 Esta é a arquitetura-alvo proposta, não uma implantação existente. AWS é o
-único provedor cloud: produção e stage ficam em `sa-east-1`, isolados por conta
-e recursos. A execução preferencial é ECS com AWS Fargate para API e worker;
+único provedor cloud: produção fica em `sa-east-1` (São Paulo), enquanto stage fica em `us-east-1` (N. Virginia), isolados por conta
+e recursos. Stage usa uma AZ e pode ser desligado fora do horário comercial. A execução preferencial é ECS com AWS Fargate para API e worker;
 EKS só será reconsiderado se um requisito concreto exigir Kubernetes. Jenkins
 permanece como autoridade de CD, com controller fora do caminho de execução da
-aplicação e agents efêmeros. A recuperação regional usa AWS `us-east-1` apenas
-se os objetivos de RPO/RTO forem aprovados e exercitados.
+aplicação e agents efêmeros. Stage em `us-east-1` não é recuperação regional. Para DR, escolher outra região e aprovar/exercitar RPO/RTO; uma falha em Virginia afeta o Stage.
 
 Premissas: tráfego público pela internet; SPA e API na mesma origem; serviços
 sem estado local; PostgreSQL como fonte de verdade; IdP OIDC externo; escala do
@@ -17,8 +16,7 @@ serviços, com sizing separado. Logs de produção retidos por 30 dias; dados
 operacionais elegíveis expurgados após 1 ano, sujeitos à reconciliação e
 validação legal. As metas de serviço estão em
 [ADR-0017](../adr/0017-operacao-de-producao-aws.md) e a revisão de plataforma
-em [ADR-0019](../adr/0019-aws-ecs-e-jenkins-cd.md); comprovar em stage antes
-do go-live.
+em [ADR-0019](../adr/0019-aws-ecs-e-jenkins-cd.md) e [ADR-0020](../adr/0020-stage-us-east-1-production-sa-east-1.md). Stage Virginia valida funcionalidade; desempenho com latência brasileira requer ambiente representativo em São Paulo.
 
 ## Diagrama
 
@@ -169,7 +167,7 @@ reconciliação e plano de cutover antes de criar um desenho de transição.
 
 ## Gates de entrada em produção
 
-- Provisionar ECS/Fargate para stage e produção em AWS `sa-east-1`, com contas,
+- Provisionar ECS/Fargate para produção em `sa-east-1` e stage em `us-east-1`, com stage em uma AZ e agenda de operação, com contas,
   VPCs, serviços e dados isolados via IaC; validar quotas, custo e IAM do Jenkins.
 - Escolher/contratar o IdP OIDC e configurar issuer, audience, JWKS, scopes,
   claim de conta, redirect URIs e política de rotação.
