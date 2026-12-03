@@ -78,7 +78,7 @@ Essa comparação não inclui tráfego e custos de transferência entre regiões
 
 ### Quando usar o stage agendado
 
-Use o stage econômico para validações funcionais e demonstrações no horário combinado. Para o ensaio de 50 req/s por 30 minutos, ligue e dimensione o stage antes do teste para representar a capacidade que se quer avaliar. Se o ensaio também pretende comprovar alta disponibilidade, a topologia de stage precisa reproduzir as características relevantes da produção; o cenário Single-AZ atual não comprova tolerância a falha de AZ.
+Use o stage econômico em Virginia para validações funcionais e demonstrações. Ele não comprova latência brasileira nem tolerância a falha de AZ. O ensaio de 50 req/s por 30 minutos deve usar ambiente representativo em `sa-east-1`, incluindo topologia/sizing compatíveis com o requisito que se deseja medir.
 
 O desafio anexado exige repositório público, documentação e testes, mas não exige manter uma implantação cloud disponível continuamente. Para apresentar a solução, Docker Compose local e CI podem demonstrar a implementação sem custo recorrente de ambiente cloud. A estimativa de produção deve ficar identificada como cenário futuro condicionado a requisitos e aprovação.
 
