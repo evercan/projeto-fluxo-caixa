@@ -24,9 +24,11 @@ provisionados. O go-live depende dos gates no final deste documento.
   servidor parte de 2 vCPU, 4 GiB RAM e SSD de 30 GiB, com banco PostgreSQL
   dedicado; não usar H2 em produção nem o banco transacional da aplicação.
   Quality Gate bloqueia vulnerabilidade nova Critical/High e bug Blocker/Critical;
-  novos Security Hotspots exigem revisão registrada. Community Build analisa a
-  main e PRs com destino à main. Se branch analysis completo virar requisito,
-  cotar edição que o suporte.
+  novos Security Hotspots exigem revisão registrada. Conforme o GitFlow, o
+  Community Build analisa a `main` e PRs de release/hotfix destinados à `main`;
+  PRs de funcionalidades para `develop` são validados pelo GitHub Actions. Se
+  análise contínua de branches além da `main` virar requisito, cotar edição que
+  a suporte.
 - **DAST:** OWASP ZAP em container efêmero do Jenkins contra GKE stage. Baseline
   passivo em cada deploy; API Scan ativa com OpenAPI e contexto autenticado
   antes de promover e semanalmente. Usar conta/dados descartáveis e limitar a
