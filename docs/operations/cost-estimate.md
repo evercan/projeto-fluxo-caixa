@@ -47,6 +47,37 @@ egress diferente podem reduzir esse valor, com trade-offs de disponibilidade e
 rede. Cada GB processado pelo NAT adiciona cerca de US$ 0,093 em `sa-east-1`;
 medir e habilitar endpoints para serviços AWS quando fizer sentido.
 
+## Stage em horário comercial
+
+Além do cenário sempre ligado, o stage pode operar somente durante o expediente. A estimativa abaixo usa uma hipótese simples de 8 horas por dia, 22 dias úteis por mês, em `America/Sao_Paulo`: 176 horas ativas em um mês de 730 horas, ou cerca de 24% do tempo.
+
+| Item | Estimativa com agenda | Como foi calculada |
+| --- | ---: | --- |
+| ECS/Fargate do stage | **US$ 19–43/mês** | 24% do custo atual de US$ 80–180/mês. Economia indicativa de **US$ 61–137/mês** somente nesse item. |
+| Stage completo | **aprox. US$ 340–760/mês**, antes da economia adicional de compute do RDS | Subtrai apenas a economia estimada de Fargate da faixa atual de US$ 400–900/mês. É uma projeção preliminar, não uma cotação. |
+| AWS stage + produção + Jenkins | **aprox. US$ 1.160–2.660/mês**, antes da economia adicional de compute do RDS | Aplica apenas a economia estimada de Fargate à faixa combinada de US$ 1.220–2.800/mês. Produção e Jenkins permanecem ligados. |
+
+Os valores da tabela não reduzem toda a conta na mesma proporção. Se o RDS do stage também for parado fora do expediente, há economia nas horas da instância; o valor precisa ser separado do custo de armazenamento e backups, que continuam sendo cobrados. A faixa atual do RDS agrupa esses componentes, portanto não há dados suficientes para fechar essa economia sem recalcular o cenário no AWS Pricing Calculator.
+
+### Agenda de operação sugerida
+
+- Agendar o ECS Service da API e o worker para escala zero após o expediente e retorno à capacidade necessária antes do início do expediente. O Application Auto Scaling do ECS aceita ações programadas e permite definir fuso horário.
+- Se o RDS de stage for parado, iniciar primeiro o banco e aguardar readiness; depois iniciar API e worker. No encerramento, parar worker e API antes do banco.
+- RDS mantém cobrança de armazenamento e backups enquanto está parado e reinicia automaticamente após até sete dias consecutivos parado. Uma agenda diária de parada/início evita depender desse limite; prever o tempo de inicialização antes de liberar o ambiente.
+- Manter produção continuamente disponível. Um stage desligado fora do expediente não oferece disponibilidade nesses períodos.
+- Os dois NAT Gateways do stage e o ALB continuam com seus custos por hora enquanto provisionados, mesmo com tasks paradas. Na estimativa atual, a parcela horária de NAT corresponde a cerca de US$ 136/mês; o processamento de dados varia com o tráfego. O ALB também mantém cobrança por hora/LCU. Remover esses recursos fora do expediente pode reduzir a parcela horária, mas exige recriação por automação/IaC e aumenta o tempo para disponibilizar o ambiente; comparar essa opção com endpoints VPC e outras alternativas de egress antes de adotá-la.
+- Custos de armazenamento, snapshots/backups, imagens no ECR, assets no S3 e retenção de logs também podem continuar, conforme os recursos mantidos e o volume armazenado.
+
+### Quando usar o stage agendado
+
+Use o stage econômico para validações funcionais e demonstrações no horário combinado. Para o ensaio de 50 req/s por 30 minutos, ligue e dimensione o stage antes do teste para representar a capacidade que se quer avaliar. Se o ensaio também pretende comprovar alta disponibilidade, a topologia de stage precisa reproduzir as características relevantes da produção; o cenário Single-AZ atual não comprova tolerância a falha de AZ.
+
+O desafio anexado exige repositório público, documentação e testes, mas não exige manter uma implantação cloud disponível continuamente. Para apresentar a solução, Docker Compose local e CI podem demonstrar a implementação sem custo recorrente de ambiente cloud. A estimativa de produção deve ficar identificada como cenário futuro condicionado a requisitos e aprovação.
+
+Jenkins está incluído no total apenas como hipótese de CD compartilhado. O desafio anexado não exige operar uma instalação dedicada de Jenkins. Se a organização já possuir uma instância compartilhada, contabilizar somente o custo incremental de agents e armazenamento; caso Jenkins não seja requisito da vaga/organização, removê-lo do cenário mínimo.
+
+Referências operacionais: [ações programadas do ECS](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/scheduled-action-create-policy.html), [parada temporária de instâncias RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_StopInstance.html) e [cobrança de NAT Gateways](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html).
+
 ### Recuperação regional opcional
 
 O cenário base acima não mantém a aplicação completa ligada em `us-east-1`.
