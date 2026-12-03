@@ -31,7 +31,7 @@ volumes são mantidos; acrescente `-v` somente se quiser apagar os dados locais.
 | --- | --- | --- |
 | Logs | Grafana Alloy lê stdout/stderr dos containers e envia ao Loki | Eventos HTTP da API saem em JSON com rota nomeada, status, duração, classe de tráfego e correlation ID. |
 | Métricas | Prometheus, Blackbox Exporter, PostgreSQL Exporter, Redis Exporter, endpoint interno `/api/metrics` e eventos HTTP JSON | Health HTTP, métricas do banco/cache, agregados da outbox e métricas HTTP derivadas dos eventos concluídos no Laravel. |
-| Traces | OpenTelemetry Collector recebe OTLP e grava no Tempo | Infra pronta; Laravel ainda não exporta spans. |
+| Traces | OpenTelemetry Collector recebe OTLP e grava no Tempo | SDK PHP, instrumentação Laravel/PDO e contexto de tracing na outbox; spans da API e do worker usam serviços distintos. |
 | Alertas | Regras Prometheus passam ao Alertmanager | Regras locais para endpoints e exporters. O receiver é local e não envia notificações externas. |
 | Saúde | Liveness/readiness da API, health da SPA e disponibilidade de exporters | Usa os endpoints existentes sem expor diagnóstico interno ao cliente. |
 
@@ -50,30 +50,29 @@ pendentes, idade do evento mais antigo, dead-letter, throughput e último
 processamento. Métricas de CPU/memória do worker e traces ponta a ponta ainda
 dependem de instrumentação adicional.
 
-## Instrumentação pendente na aplicação
+## Instrumentação de traces da aplicação
 
 O Collector aceita OTLP dentro da rede compartilhada pelo host
-`otel-collector:4317` (gRPC) ou `otel-collector:4318` (HTTP). O `X-Correlation-ID`
-existente é útil para suporte, mas não gera trace distribuído sozinho. Ainda é
-necessário instrumentar Laravel para spans de entrada, PostgreSQL, chamadas
-externas e processamento outbox; adicionar `trace_id`/`span_id` ao contexto dos
-logs; e acrescentar métricas de saturação do worker e do processo PHP. Logs HTTP
-estruturados são emitidos em JSON e as métricas da outbox são expostas por
-scrape interno.
-
-Quando o SDK/exporter OpenTelemetry for integrado ao Laravel, configure no
-serviço `app` e no `worker` do `backend/compose.yaml` o endpoint OTLP interno e
-identidade de serviço, por exemplo:
+`otel-collector:4317` (gRPC) ou `otel-collector:4318` (HTTP). O Compose do backend
+configura o SDK PHP com OTLP/HTTP e identidade separada para API e worker. A
+instrumentação Laravel cria spans de entrada/rotas/comandos; PDO cria spans de
+consultas. O contexto W3C (`traceparent`/`tracestate`) é gravado junto ao evento
+da outbox e extraído pelo worker, que cria `outbox.process` como span filho.
 
 ```yaml
-OTEL_SERVICE_NAME: fluxo-caixa-api # usar fluxo-caixa-worker no worker
+OTEL_PHP_AUTOLOAD_ENABLED: "true"
+OTEL_TRACES_EXPORTER: otlp
+OTEL_SERVICE_NAME: fluxo-caixa-api # fluxo-caixa-worker no worker
 OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
 OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+OTEL_PROPAGATORS: tracecontext,baggage
 OTEL_RESOURCE_ATTRIBUTES: deployment.environment=local
 ```
 
-O endpoint `otel-collector` resolve pela rede Docker compartilhada. A aplicação
-precisa ter suporte OTLP instalado e habilitado para enviar telemetria.
+O endpoint `otel-collector` resolve pela rede Docker compartilhada. Após alterar
+dependências ou variáveis, reconstrua e recrie `app` e `worker` para carregar a
+extensão PHP e iniciar o SDK em ambos os processos.
 
 Não inclua token, conteúdo de lançamento, segredo ou ID de conta em labels de
 métricas. Labels devem ter cardinalidade limitada (rota normalizada, método,
@@ -97,8 +96,6 @@ A API já registra requisições de negócio em JSON e o dashboard calcula volum
 taxa de erro e P95/P99 por rota a partir desses eventos no Loki. Como esses
 quantis dependem da ingestão e retenção dos logs, para maior volume é desejável
 adicionar métricas Prometheus nativas (histograma de duração e contador de
-requisições). A outbox já expõe backlog, idade, dead-letter e processamento;
-CPU/memória do worker ainda não estão instrumentados. A stack recebe OTLP, mas
-tracing distribuído ponta a ponta depende de instrumentar API e worker e
-propagar o contexto entre eles. Os probes continuam medindo a saúde e latência
-dos endpoints de health, separadamente das requisições de negócio.
+requisições). Os logs atuais ainda não são enriquecidos com `trace_id`/`span_id`,
+e CPU/memória do worker continuam sem instrumentação. Os probes medem saúde e
+latência dos endpoints de health, separadamente das requisições de negócio.

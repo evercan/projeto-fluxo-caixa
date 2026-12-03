@@ -18,6 +18,7 @@ final class OutboxEventModel extends Model
 
     protected $fillable = [
         'id', 'event_type', 'schema_version', 'aggregate_id', 'account_id', 'business_date', 'payload',
+        'traceparent', 'tracestate',
         'attempts', 'available_at', 'processed_at', 'dead_lettered_at', 'last_error', 'created_at',
     ];
 

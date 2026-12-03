@@ -36,10 +36,14 @@ final class EloquentCashflowStore implements LedgerEntryStore
                     'account_id' => $entry->accountId,
                 ]);
 
+                $traceContext = OutboxTraceContext::injectCurrent();
+
                 OutboxEventModel::query()->create([
                     'id' => (string) Str::uuid(),
                     'event_type' => 'LedgerEntryRegistered',
                     'schema_version' => 1,
+                    'traceparent' => $traceContext['traceparent'] ?? null,
+                    'tracestate' => $traceContext['tracestate'] ?? null,
                     'aggregate_id' => $entry->id,
                     'account_id' => $entry->accountId,
                     'business_date' => $entry->businessDate,
@@ -106,7 +110,7 @@ final class EloquentCashflowStore implements LedgerEntryStore
     private function replay(IdempotencyRecordModel $record, string $payloadHash): array
     {
         if (! hash_equals((string) $record->payload_hash, $payloadHash)) {
-            throw new IdempotencyConflict();
+            throw new IdempotencyConflict;
         }
 
         $entry = LedgerEntryModel::query()->findOrFail($record->entry_id);

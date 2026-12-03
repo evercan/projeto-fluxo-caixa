@@ -10,6 +10,9 @@ use App\Infrastructure\Persistence\OutboxProcessor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Mockery;
+use OpenTelemetry\API\Trace\Span;
+use OpenTelemetry\API\Trace\SpanContext;
+use OpenTelemetry\API\Trace\TraceFlags;
 use Tests\TestCase;
 
 final class OutboxPostgresTest extends TestCase
@@ -31,9 +34,18 @@ final class OutboxPostgresTest extends TestCase
             'description' => 'Venda de teste',
         ];
 
-        $firstResponse = $this->withToken('postgres-test-token')->postJson('/api/v1/entries', $payload, [
-            'Idempotency-Key' => 'postgres-integration-intent-0001',
-        ])->assertCreated();
+        $traceScope = Span::wrap(SpanContext::create(
+            '0123456789abcdef0123456789abcdef',
+            '0123456789abcdef',
+            TraceFlags::SAMPLED,
+        ))->activate();
+        try {
+            $firstResponse = $this->withToken('postgres-test-token')->postJson('/api/v1/entries', $payload, [
+                'Idempotency-Key' => 'postgres-integration-intent-0001',
+            ])->assertCreated();
+        } finally {
+            $traceScope->detach();
+        }
         $replayResponse = $this->withToken('postgres-test-token')->postJson('/api/v1/entries', $payload, [
             'Idempotency-Key' => 'postgres-integration-intent-0001',
         ])->assertCreated();
@@ -42,6 +54,10 @@ final class OutboxPostgresTest extends TestCase
         self::assertSame(1, DB::table('ledger_entries')->where('account_id', self::ACCOUNT_A)->count());
         self::assertSame(1, DB::table('outbox_events')->where('account_id', self::ACCOUNT_A)->count());
         self::assertSame(1, (int) DB::table('outbox_events')->value('schema_version'));
+        self::assertSame(
+            '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01',
+            DB::table('outbox_events')->value('traceparent'),
+        );
         self::assertSame(0, DB::table('daily_balances')->count());
 
         DB::table('outbox_events')->where('account_id', self::ACCOUNT_A)->update([

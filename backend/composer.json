@@ -8,8 +8,13 @@
     "require": {
         "php": "^8.4",
         "firebase/php-jwt": "^7.0",
+        "guzzlehttp/guzzle": "^7.9",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
+        "open-telemetry/exporter-otlp": "^1.0",
+        "open-telemetry/opentelemetry-auto-laravel": "^1.11",
+        "open-telemetry/opentelemetry-auto-pdo": "^0.6",
+        "open-telemetry/sdk": "^1.0",
         "predis/predis": "^3.2"
     },
     "require-dev": {
@@ -64,7 +69,8 @@
         "sort-packages": true,
         "allow-plugins": {
             "pestphp/pest-plugin": true,
-            "php-http/discovery": true
+            "php-http/discovery": true,
+            "tbachert/spi": true
         }
     },
     "minimum-stability": "stable",

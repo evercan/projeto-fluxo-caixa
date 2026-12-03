@@ -6,6 +6,8 @@ namespace App\Infrastructure\Persistence;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use OpenTelemetry\API\Globals;
+use OpenTelemetry\API\Trace\StatusCode;
 use Throwable;
 
 final class OutboxProcessor
@@ -29,38 +31,7 @@ final class OutboxProcessor
                 }
 
                 $eventId = (string) $event->id;
-                if ($event->event_type !== 'LedgerEntryRegistered' || (int) $event->schema_version !== 1) {
-                    throw new \UnexpectedValueException('Unsupported outbox event type or schema version.');
-                }
-
-                $payload = is_array($event->payload)
-                    ? $event->payload
-                    : json_decode($event->payload, true, flags: JSON_THROW_ON_ERROR);
-                $amount = (string) $payload['amount'];
-                $credit = $payload['type'] === 'credit' ? $amount : '0.00';
-                $debit = $payload['type'] === 'debit' ? $amount : '0.00';
-                $net = $payload['type'] === 'credit' ? $amount : '-'.$amount;
-
-                DB::statement(
-                    <<<'SQL'
-                    INSERT INTO daily_balances
-                        (account_id, business_date, currency, credits, debits, net_balance, created_at, updated_at)
-                    VALUES
-                        (?, ?, ?, CAST(? AS NUMERIC), CAST(? AS NUMERIC), CAST(? AS NUMERIC), NOW(), NOW())
-                    ON CONFLICT (account_id, business_date, currency)
-                    DO UPDATE SET
-                        credits = daily_balances.credits + EXCLUDED.credits,
-                        debits = daily_balances.debits + EXCLUDED.debits,
-                        net_balance = daily_balances.net_balance + EXCLUDED.net_balance,
-                        updated_at = NOW()
-                    SQL,
-                    [$event->account_id, $event->business_date, $payload['currency'], $credit, $debit, $net],
-                );
-
-                DB::table('outbox_events')->where('id', $event->id)->update([
-                    'processed_at' => now(),
-                    'last_error' => null,
-                ]);
+                $this->processEvent($event);
 
                 return true;
             });
@@ -68,6 +39,69 @@ final class OutboxProcessor
             $this->recordFailure($eventId, $exception);
 
             return $eventId !== null;
+        }
+    }
+
+    private function processEvent(object $event): void
+    {
+        $parentContext = OutboxTraceContext::extract([
+            'traceparent' => isset($event->traceparent) ? (string) $event->traceparent : null,
+            'tracestate' => isset($event->tracestate) ? (string) $event->tracestate : null,
+        ]);
+
+        $span = Globals::tracerProvider()
+            ->getTracer('fluxo-caixa-worker')
+            ->spanBuilder('outbox.process')
+            ->setParent($parentContext)
+            ->setAttributes([
+                'messaging.system' => 'postgresql',
+                'messaging.operation.name' => 'process',
+                'outbox.event_type' => (string) $event->event_type,
+                'outbox.schema_version' => (int) $event->schema_version,
+            ])
+            ->startSpan();
+        $scope = $span->activate();
+
+        try {
+            if ($event->event_type !== 'LedgerEntryRegistered' || (int) $event->schema_version !== 1) {
+                throw new \UnexpectedValueException('Unsupported outbox event type or schema version.');
+            }
+
+            $payload = is_array($event->payload)
+                ? $event->payload
+                : json_decode($event->payload, true, flags: JSON_THROW_ON_ERROR);
+            $amount = (string) $payload['amount'];
+            $credit = $payload['type'] === 'credit' ? $amount : '0.00';
+            $debit = $payload['type'] === 'debit' ? $amount : '0.00';
+            $net = $payload['type'] === 'credit' ? $amount : '-'.$amount;
+
+            DB::statement(
+                <<<'SQL'
+                INSERT INTO daily_balances
+                    (account_id, business_date, currency, credits, debits, net_balance, created_at, updated_at)
+                VALUES
+                    (?, ?, ?, CAST(? AS NUMERIC), CAST(? AS NUMERIC), CAST(? AS NUMERIC), NOW(), NOW())
+                ON CONFLICT (account_id, business_date, currency)
+                DO UPDATE SET
+                    credits = daily_balances.credits + EXCLUDED.credits,
+                    debits = daily_balances.debits + EXCLUDED.debits,
+                    net_balance = daily_balances.net_balance + EXCLUDED.net_balance,
+                    updated_at = NOW()
+                SQL,
+                [$event->account_id, $event->business_date, $payload['currency'], $credit, $debit, $net],
+            );
+
+            DB::table('outbox_events')->where('id', $event->id)->update([
+                'processed_at' => now(),
+                'last_error' => null,
+            ]);
+        } catch (Throwable $exception) {
+            $span->setAttribute('exception.type', $exception::class);
+            $span->setStatus(StatusCode::STATUS_ERROR, 'Outbox event processing failed.');
+            throw $exception;
+        } finally {
+            $scope->detach();
+            $span->end();
         }
     }
 
