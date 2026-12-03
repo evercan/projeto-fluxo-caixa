@@ -6,4 +6,6 @@ namespace App\Application\Identity;
 
 use RuntimeException;
 
-final class IdentityProviderUnavailable extends RuntimeException {}
+final class IdentityProviderUnavailable extends RuntimeException
+{
+}

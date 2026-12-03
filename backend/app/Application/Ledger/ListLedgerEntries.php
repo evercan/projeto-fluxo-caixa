@@ -8,7 +8,9 @@ use App\Domain\Shared\Page;
 
 final readonly class ListLedgerEntries
 {
-    public function __construct(private LedgerEntryStore $entries) {}
+    public function __construct(private LedgerEntryStore $entries)
+    {
+    }
 
     public function handle(
         string $accountId,

@@ -15,7 +15,7 @@ final class RegisterLedgerEntryTest extends TestCase
 {
     public function test_it_builds_a_typed_entry_and_hashes_its_payload(): void
     {
-        $store = new InMemoryLedgerEntryStore;
+        $store = new InMemoryLedgerEntryStore();
         $useCase = new RegisterLedgerEntry($store);
 
         $result = $useCase->handle(
@@ -46,7 +46,7 @@ final class RegisterLedgerEntryTest extends TestCase
 
     public function test_it_rejects_unknown_entry_type_before_persisting(): void
     {
-        $store = new InMemoryLedgerEntryStore;
+        $store = new InMemoryLedgerEntryStore();
         $useCase = new RegisterLedgerEntry($store);
 
         $this->expectException(\ValueError::class);

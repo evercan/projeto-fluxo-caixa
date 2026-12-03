@@ -13,7 +13,9 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class DailyBalanceController
 {
-    public function __construct(private ListDailyBalances $listDailyBalances) {}
+    public function __construct(private ListDailyBalances $listDailyBalances)
+    {
+    }
 
     public function index(Request $request): JsonResponse
     {

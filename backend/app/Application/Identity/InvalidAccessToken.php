@@ -6,4 +6,6 @@ namespace App\Application\Identity;
 
 use RuntimeException;
 
-final class InvalidAccessToken extends RuntimeException {}
+final class InvalidAccessToken extends RuntimeException
+{
+}
