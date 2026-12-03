@@ -3,7 +3,7 @@
 ## Estado da estimativa
 
 A arquitetura vigente é AWS como único provedor, ECS/Fargate como execução
-padrão e Jenkins para CD, conforme [ADR-0019](../adr/0019-aws-ecs-e-jenkins-cd.md).
+padrão e GitHub Actions para CD, conforme [ADR-0019](../adr/0019-aws-ecs-e-jenkins-cd.md).
 Produção usa `sa-east-1` (São Paulo) e stage usa `us-east-1` (N. Virginia), isolados por conta/rede. Stage opera em duas AZs e pode ser agendado para horário comercial; a região de recuperação deve ser decidida separadamente, pois stage em Virginia não equivale a DR.
 
 ## Resumo mensal de planejamento
@@ -16,10 +16,10 @@ Stage usa o menor RDS Single-AZ definido para o cenário e não mantém backup.
 | --- | ---: | --- |
 | Produção | **US$ 1.050** | ECS/Fargate, RDS PostgreSQL Multi-AZ, 3 NAT Gateways, ALB, Redis, observabilidade, armazenamento e tráfego inicial. |
 | Stage/Pré-produção | **US$ 525** | ECS/Fargate com 2 tasks de API e worker, RDS PostgreSQL menor Single-AZ, 2 NAT Gateways, ALB, observabilidade e armazenamento. Sem backup de RDS. |
-| Jenkins CD compartilhado | **US$ 120** | Controller pequeno, disco, retenção de artefatos e agents efêmeros. |
-| **Total mensal** | **US$ 1.695** | Produção + Stage/Pré-produção + Jenkins. |
+| GitHub Actions compartilhado | **US$ 120** | Controller pequeno, disco, retenção de artefatos e agents efêmeros. |
+| **Total mensal** | **US$ 1.575** | Produção + Stage/Pré-produção + GitHub Actions. |
 
-Usando R$ 5,50 por dólar, o total de planejamento é **R$ 9.323/mês**.
+Usando R$ 5,50 por dólar, o total de planejamento é **R$ 8.663/mês**.
 Esse câmbio serve apenas para conversão da estimativa.
 
 ### Composição e principais premissas
@@ -31,7 +31,7 @@ Esse câmbio serve apenas para conversão da estimativa.
 | NAT Gateway + processamento | 66 | 245 | Stage: 2 gateways em us-east-1 ligados 730 h; referência US$ 0,045/h e US$ 0,045/GB. Prod: 3 gateways em sa-east-1. Egress pode ser adicional. |
 | ALB + LCU | 30 | 45 | Um balanceador por ambiente, pouco tráfego; LCU varia com conexões/bytes/regras. |
 | Redis/ElastiCache | 0 | 90 | Stage pode omitir se não precisar de estado compartilhado; produção inclui instância pequena para rate limit/JWKS. |
-| Jenkins CD | — | 120 compartilhado | Controller persistente e agents efêmeros de uso previsto. |
+| GitHub Actions | — | 120 compartilhado | Controller persistente e agents efêmeros de uso previsto. |
 | Logs, métricas, artifacts, S3/CDN, ECR, KMS/secrets | 119 | 90 | Retenção inicial moderada, assets e imagens pequenos; WAF externo não incluso. |
 
 Na composição fechada, três NAT Gateways de produção representam **US$ 245/mês**, incluindo processamento inicial previsto. Stage com dois NATs em us-east-1 soma **US$ 66/mês** se mantido por 730 h. Cada GB processado pelo NAT tem tarifa regional; transferência inter-regional e internet podem somar custos. Avaliar VPC endpoints após medir serviços acessados.
@@ -62,13 +62,13 @@ Use o stage econômico em Virginia para validações funcionais e demonstraçõe
 
 O desafio anexado exige repositório público, documentação e testes, mas não exige manter uma implantação cloud disponível continuamente. Para apresentar a solução, Docker Compose local e CI podem demonstrar a implementação sem custo recorrente de ambiente cloud. A estimativa de produção deve ficar identificada como cenário futuro condicionado a requisitos e aprovação.
 
-Jenkins está incluído no total apenas como hipótese de CD compartilhado. O desafio anexado não exige operar uma instalação dedicada de Jenkins. Se a organização já possuir uma instância compartilhada, contabilizar somente o custo incremental de agents e armazenamento; caso Jenkins não seja requisito da vaga/organização, removê-lo do cenário mínimo.
+GitHub Actions está incluído no total apenas como hipótese de CD compartilhado. O desafio anexado não exige operar uma instalação dedicada de GitHub Actions. Se a organização já possuir uma instância compartilhada, contabilizar somente o custo incremental de agents e armazenamento; caso GitHub Actions não seja requisito da vaga/organização, removê-lo do cenário mínimo.
 
 Referências operacionais: [ações programadas do ECS](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/scheduled-action-create-policy.html), [parada temporária de instâncias RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_StopInstance.html) e [cobrança de NAT Gateways](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html).
 
 ### Recuperação regional opcional
 
-Recuperação regional não está incluída no total fechado de US$ 1.695/mês. O Stage
+Recuperação regional não está incluída no total fechado de US$ 1.575/mês. O Stage
 em Virginia não é DR. Qualquer réplica, backup cross-region, compute de
 contingência ou exercício de failover deve ser orçado como mudança separada.
 
@@ -78,7 +78,7 @@ contingência ou exercício de failover deve ser orçado como mudança separada.
 | --- | --- |
 | ECS/Fargate — API | CPU/memória por task, mínimo de 2 tasks prod, autoscaling e horas ligadas. |
 | ECS/Fargate — worker | CPU/memória, número mínimo de tasks e escala a partir de backlog/idade da outbox. |
-| Jenkins CD | Compute/storage do controller persistente, agents efêmeros, backup e retenção de artefatos. Não requer cluster Kubernetes. |
+| GitHub Actions | Compute/storage do controller persistente, agents efêmeros, backup e retenção de artefatos. Não requer cluster Kubernetes. |
 | RDS PostgreSQL | Classe, storage, Multi-AZ, backups/PITR, conexões, stage e eventual recuperação regional. |
 | ALB, VPC e NAT | Requisições, transferência, sub-redes privadas e estratégia de egress/NAT. |
 | ECR | Armazenamento de imagens, retenção e replicação regional se aprovada. |
@@ -87,7 +87,7 @@ contingência ou exercício de failover deve ser orçado como mudança separada.
 | CloudWatch/telemetria | Ingestão, retenção de logs/métricas/traces e alertas. Evitar logar payloads financeiros. |
 | WAF e identidade | Confirmar AWS WAF ou fornecedor escolhido, plano/cotação e se IdP é serviço já contratado ou custo incremental. |
 | Recuperação regional | RDS replica/PITR, imagens/configuração e compute ECS sob demanda em `us-east-1`, dimensionados pelo RPO/RTO aprovado. |
-| Segurança de release | Jenkins agents para SBOM, scan de imagens e ZAP; SonarQube self-managed somente se aprovado, com banco/storage próprios. |
+| Segurança de release | GitHub Actions agents para SBOM, scan de imagens e ZAP; SonarQube self-managed somente se aprovado, com banco/storage próprios. |
 
 ## Limites do valor fechado
 
@@ -95,7 +95,7 @@ contingência ou exercício de failover deve ser orçado como mudança separada.
    capacity reduzida, sem dados reais; não usar para comprovar NFR de carga se
    não tiver sizing equivalente à produção.
 2. **Produção inicial:** ECS/Fargate multi-AZ, RDS conforme disponibilidade
-   aprovada, backups/PITR, logs com retenção acordada, Jenkins CD e alertas.
+   aprovada, backups/PITR, logs com retenção acordada, GitHub Actions e alertas.
 3. **Continuidade regional:** adicionar recursos de recuperação apenas após
    aprovar RPO/RTO e executar exercício de restauração/failover.
 
