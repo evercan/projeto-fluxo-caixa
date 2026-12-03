@@ -3,7 +3,7 @@
 ## Estado da estimativa
 
 A arquitetura vigente é AWS como único provedor, ECS/Fargate como execução
-padrão e GitHub Actions para CD, conforme [ADR-0019](../adr/0019-aws-ecs-e-jenkins-cd.md).
+padrão e GitHub Actions para CD, conforme [ADR-0019](../adr/0019-aws-ecs-e-github-actions.md).
 Produção usa `sa-east-1` (São Paulo) e stage usa `us-east-1` (N. Virginia), isolados por conta/rede. Stage opera em duas AZs e pode ser agendado para horário comercial; a região de recuperação deve ser decidida separadamente, pois stage em Virginia não equivale a DR.
 
 ## Resumo mensal de planejamento
@@ -114,7 +114,7 @@ um tamanho fixo de cluster.
    previsto com consumo observado após o ensaio.
 
 O baseline anterior multi-cloud Kubernetes/múltiplos provedores foi supersedido. O valor fechado desta versão é o baseline de planejamento adotado para a entrega. Consulte a [ADR-0017](../adr/0017-operacao-de-producao-aws.md)
-para o histórico e a [ADR-0019](../adr/0019-aws-ecs-e-jenkins-cd.md) para a
+para o histórico e a [ADR-0019](../adr/0019-aws-ecs-e-github-actions.md) para a
 topologia vigente.
 
 ## Fontes e método
