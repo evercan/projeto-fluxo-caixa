@@ -113,7 +113,7 @@ um tamanho fixo de cluster.
 4. Aprovar orçamento e alarmes de custo antes de provisionar; comparar custo
    previsto com consumo observado após o ensaio.
 
-O baseline anterior multi-cloud EKS/GKE foi supersedido. O valor fechado desta versão é o baseline de planejamento adotado para a entrega. Consulte a [ADR-0017](../adr/0017-operacao-de-producao-aws.md)
+O baseline anterior multi-cloud Kubernetes/múltiplos provedores foi supersedido. O valor fechado desta versão é o baseline de planejamento adotado para a entrega. Consulte a [ADR-0017](../adr/0017-operacao-de-producao-aws.md)
 para o histórico e a [ADR-0019](../adr/0019-aws-ecs-e-jenkins-cd.md) para a
 topologia vigente.
 
