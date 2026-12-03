@@ -31,24 +31,17 @@ Não use o realm, as credenciais ou os dados do ambiente local em Stage ou produ
 
 ## Testes
 
-Frontend:
+Os testes detalhados estão nos documentos específicos:
 
-```sh
-cd frontend
-npm ci
-npm test
-npm run build
-```
+- [Testes do ambiente integrado](dev-environment/README.md);
+- [Testes do backend](backend/README.md);
+- [Testes do frontend](frontend/README.md);
+- [Workflow de CI do GitHub Actions](.github/workflows/ci.yml).
 
-Backend, usando a imagem Docker:
-
-```sh
-cd backend
-docker-compose -f compose.yaml -f ../dev-environment/compose.yaml run --rm --no-deps app vendor/bin/phpunit --no-coverage
-docker-compose -f compose.yaml -f ../dev-environment/compose.yaml run --rm --no-deps app vendor/bin/pint --test
-```
-
-O teste de carga e suas limitações estão descritos no [guia do ambiente local](dev-environment/README.md). O teste local não substitui o ensaio autenticado de 50 req/s descrito nos [requisitos não funcionais](docs/requirements/non-functional.md).
+A ferramenta de carga local e suas limitações estão descritas no
+[guia do ambiente integrado](dev-environment/README.md). O teste local não
+substitui o ensaio autenticado de 50 req/s definido nos
+[requisitos não funcionais](docs/requirements/non-functional.md).
 
 ## Arquitetura e documentação
 
