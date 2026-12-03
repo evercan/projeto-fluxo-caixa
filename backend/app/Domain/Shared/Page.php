@@ -12,8 +12,7 @@ final readonly class Page
         public int $currentPage,
         public int $perPage,
         public int $total,
-    ) {
-    }
+    ) {}
 
     /** @return array{data: array, meta: array{current_page:int,per_page:int,total:int}} */
     public function toArray(): array
