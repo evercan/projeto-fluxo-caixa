@@ -78,7 +78,7 @@ O C4 responde principalmente “quais são as partes e como se relacionam?”. A
 
 ## Decisões atuais
 
-O backend é um monólito modular Laravel, com PostgreSQL como fonte de verdade e outbox transacional processada por worker. A implantação-alvo usa AWS ECS/Fargate e Jenkins para CD, conforme as ADRs do projeto.
+O backend é um monólito modular Laravel, com PostgreSQL como fonte de verdade e outbox transacional processada por worker. A implantação-alvo usa AWS ECS/Fargate e GitHub Actions para CI/CD, conforme as ADRs do projeto.
 
 Produção está planejada em `sa-east-1` e Stage/Pré-produção em `us-east-1`, com ambientes isolados. O Stage possui capacidade de pré-produção equivalente a aproximadamente 50% do custo de produção, sem backup de RDS.
 
