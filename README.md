@@ -49,16 +49,17 @@ O README principal funciona como índice. Os detalhes ficam nos documentos espec
 
 - [Arquitetura C4](docs/architecture/c4/README.md): diagramas de contexto, contêineres e componentes.
 - [Arquitetura de solução](docs/architecture/arquitetura-solucao.md): decisões, fluxos, integrações e requisitos técnicos.
-- [Proposta evolutiva e revisão de complexidade](docs/architecture/proposta-arquitetura-evolutiva.md).
-- [Blueprint da solução](docs/system-blueprint-overview.md).
-- [Features funcionais](docs/features/README.md).
-- [Requisitos não funcionais](docs/requirements/non-functional.md).
-- [Contrato HTTP OpenAPI](docs/api/openapi.yaml).
-- [Contrato interno da outbox](docs/events/README.md).
-- [Decisões arquiteturais](docs/adr/README.md).
-- [Operação, segurança e runbook](docs/operations/security-and-operations.md) e [runbook de produção](docs/operations/production-runbook.md).
-- [Estimativa de custos](docs/operations/cost-estimate.md).
-- [Rastreabilidade do desafio](docs/requirements/challenge-traceability.md).
+- [Proposta evolutiva e revisão de complexidade](docs/architecture/proposta-arquitetura-evolutiva.md): análise de overengineering, evolução por fases e critérios para adicionar complexidade.
+- [Blueprint da solução](docs/system-blueprint-overview.md): visão de capacidades, domínios, responsabilidades e limites do sistema.
+- [Features funcionais](docs/features/README.md): catálogo das capacidades de negócio e seus critérios de aceite.
+- [Requisitos não funcionais](docs/requirements/non-functional.md): metas de desempenho, segurança, disponibilidade, consistência e operação.
+- [Contrato HTTP OpenAPI](docs/api/openapi.yaml): endpoints, parâmetros, payloads, autenticação e respostas da API.
+- [Contrato interno da outbox](docs/events/README.md): evento, estados, retries, dead-letter, replay e idempotência.
+- [Decisões arquiteturais](docs/adr/README.md): histórico das decisões técnicas, alternativas e consequências.
+- [Operação e segurança](docs/operations/security-and-operations.md): controles de segurança, observabilidade, resiliência e resposta operacional.
+- [Runbook de produção](docs/operations/production-runbook.md): procedimento de implantação, rollback, incidentes, escala e recuperação.
+- [Estimativa de custos](docs/operations/cost-estimate.md): composição fechada de custos para produção e pré-produção.
+- [Rastreabilidade do desafio](docs/requirements/challenge-traceability.md): relação entre requisitos, evidências implementadas e validações pendentes.
 
 ## C4 x arquitetura de solução
 
