@@ -20,8 +20,7 @@ final readonly class LedgerEntryController
     public function __construct(
         private RegisterLedgerEntry $registerLedgerEntry,
         private ListLedgerEntries $listLedgerEntries,
-    ) {
-    }
+    ) {}
 
     public function index(Request $request): JsonResponse
     {

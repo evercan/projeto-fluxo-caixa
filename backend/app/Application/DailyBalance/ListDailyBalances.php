@@ -8,9 +8,7 @@ use App\Domain\Shared\Page;
 
 final readonly class ListDailyBalances
 {
-    public function __construct(private DailyBalanceStore $balances)
-    {
-    }
+    public function __construct(private DailyBalanceStore $balances) {}
 
     public function handle(string $accountId, string $from, string $to, int $page, int $perPage): Page
     {

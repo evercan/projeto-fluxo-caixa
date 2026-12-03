@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Application\DailyBalance\DailyBalanceStore;
 use App\Application\Identity\AccessTokenVerifier;
 use App\Application\Identity\VerifiedIdentity;
-use App\Application\DailyBalance\DailyBalanceStore;
 use App\Application\Ledger\LedgerEntryStore;
 use App\Domain\Ledger\LedgerEntry;
 use Mockery;

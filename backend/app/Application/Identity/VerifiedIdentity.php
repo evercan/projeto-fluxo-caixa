@@ -12,8 +12,7 @@ final readonly class VerifiedIdentity
         public string $accountId,
         public array $scopes,
         public array $claims,
-    ) {
-    }
+    ) {}
 
     public function hasScope(string $scope): bool
     {

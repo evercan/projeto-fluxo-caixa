@@ -10,9 +10,7 @@ use App\Domain\Ledger\Money;
 
 final readonly class RegisterLedgerEntry
 {
-    public function __construct(private LedgerEntryStore $entries)
-    {
-    }
+    public function __construct(private LedgerEntryStore $entries) {}
 
     /** @return array{entry:array,replayed:bool} */
     public function handle(
