@@ -34,10 +34,10 @@ Esse câmbio serve apenas para conversão da estimativa.
 | NAT Gateway + processamento | 33 | 245 | Stage: 1 gateway em us-east-1 ligado 730 h; referência US$ 0,045/h e US$ 0,045/GB. Prod: 3 gateways em sa-east-1. Egress pode ser adicional. |
 | ALB + LCU | 16 | 45 | Um balanceador por ambiente, pouco tráfego; LCU varia com conexões/bytes/regras. |
 | Redis/ElastiCache | 0 | 90 | Stage pode omitir se não precisar de estado compartilhado; produção inclui instância pequena para rate limit/JWKS. |
-| Jenkins CD | — | 70–200 compartilhado | Controller persistente e agentes efêmeros. A faixa total considera uso baixo/moderado; agents adicionais elevam o custo. |
+| Jenkins CD | — | 120 compartilhado | Controller persistente e agents efêmeros de uso previsto. |
 | Logs, métricas, artifacts, S3/CDN, ECR, KMS/secrets | 13 | 90 | Retenção inicial moderada, assets e imagens pequenos; WAF externo não incluso. |
 
-O maior piso de custo é infraestrutura sempre ligada: três NAT Gateways de produção representam aproximadamente **US$ 204/mês antes de processar GB**. Stage com um NAT em us-east-1 soma **US$ 32,85/mês** se mantido por 730 h. Cada GB processado pelo NAT tem tarifa regional; transferência inter-regional e internet podem somar custos. Avaliar VPC endpoints após medir serviços acessados.
+Na composição fechada, três NAT Gateways de produção representam **US$ 245/mês**, incluindo processamento inicial previsto. Stage com um NAT em us-east-1 soma **US$ 32,85/mês** se mantido por 730 h. Cada GB processado pelo NAT tem tarifa regional; transferência inter-regional e internet podem somar custos. Avaliar VPC endpoints após medir serviços acessados.
 
 ## Stage em horário comercial na Virginia
 
