@@ -8,73 +8,56 @@ Produção usa `sa-east-1` (São Paulo) e stage usa `us-east-1` (N. Virginia), i
 
 ## Resumo mensal de planejamento
 
-As faixas anteriores de stage em São Paulo e ligado continuamente foram
-**substituídas**. Produção permanece em São Paulo, multi-AZ. Stage passa para
-N. Virginia (us-east-1), uma AZ, com ECS/Fargate agendado por 8 h/dia em
-22 dias úteis (176 h/mês). Os valores de stage ainda são parciais até fechar
-classe e agenda do RDS, armazenamento, tráfego e Calculator.
+Esta é a estimativa fechada adotada para o projeto, em USD/mês, sem faixas.
+Produção fica em `sa-east-1`; Stage fica em `us-east-1`, em uma AZ, com
+execução do ECS por 176 horas mensais (8 horas por dia em 22 dias úteis).
+Stage usa o menor RDS Single-AZ definido para o cenário e não mantém backup.
 
-| Ambiente | Faixa mensal estimada (USD) | O que inclui |
+| Ambiente | Valor mensal | Composição |
 | --- | ---: | --- |
-| Produção | **US$ 750–1.700** | ECS/Fargate, RDS Multi-AZ, 3 NAT Gateways, ALB, Redis gerenciado, logs/monitoramento e storage inicial. |
-| Stage (parcial conhecido) | **a partir de ~US$ 60/mês + RDS e itens variáveis** | Fargate agendado (~US$ 10,86), 1 NAT ligado 730 h (~US$ 32,85) e ALB ligado 730 h (~US$ 16,43); exclui RDS, LCU, storage, logs, egress e processamento NAT. |
-| Jenkins CD (compartilhado) | **US$ 70–200** | Controller pequeno persistente, disco/backup e agents efêmeros de uso moderado. Não inclui SonarQube self-managed. |
-| **Total AWS stage + produção + Jenkins** | **Não fechado** | Não somar a antiga faixa de stage; fechar o stage no AWS Pricing Calculator após decidir agenda do RDS e componentes mantidos. |
+| Produção | **US$ 1.050** | ECS/Fargate, RDS PostgreSQL Multi-AZ, 3 NAT Gateways, ALB, Redis, observabilidade, armazenamento e tráfego inicial. |
+| Stage | **US$ 88** | ECS/Fargate agendado, RDS PostgreSQL menor Single-AZ, 1 NAT Gateway, ALB, logs e armazenamento. Sem backup de RDS e sem Redis. |
+| Jenkins CD compartilhado | **US$ 120** | Controller pequeno, disco, retenção de artefatos e agents efêmeros. |
+| **Total mensal** | **US$ 1.258** | Produção + Stage + Jenkins. |
 
-O subtotal conhecido de Stage é **~US$ 60,14/mês** (aprox. R$ 331 a
-R$ 5,50/USD), antes do banco e dos itens variáveis. Produção + Jenkins fica
-em **US$ 820–1.900/mês** (aprox. R$ 4.510–10.450), sem incluir Stage.
-A economia de NAT frente a dois gateways em São Paulo é cerca de **US$ 103/mês**
-(2 × US$ 0,093/h versus 1 × US$ 0,045/h, 730 h); frente a um gateway em São
-Paulo, cerca de **US$ 35/mês**. Compute agendado da API e worker reduz o item
-estimado em aproximadamente **US$ 34/mês**, comparado ao Fargate 24/7.
-São economias por componentes, não uma nova cotação total.
-
-Conversão cambial é apenas referência, não taxa comercial. O custo regional,
-impostos, descontos e tráfego devem ser confirmados no
-[AWS Pricing Calculator](https://calculator.aws/).
+Usando R$ 5,50 por dólar, o total de planejamento é **R$ 6.919/mês**.
+Esse câmbio serve apenas para conversão da estimativa.
 
 ### Composição e principais premissas
+
 ### Composição e principais premissas
 
 | Item | Stage (USD/mês) | Produção (USD/mês) | Premissa usada |
 | --- | ---: | ---: | --- |
-| ECS/Fargate — API + worker | ~11 agendado | 160–350 | Stage: API (1 vCPU/2 GB) + worker (0,25 vCPU/0,5 GB), 176 h/mês; preços Fargate Linux/x86 em us-east-1. Prod: 2 tasks API + 1 worker; faixa contempla alguma escala. |
-| RDS PostgreSQL + storage/backups | pendente | 200–500 | Stage Single-AZ em us-east-1; definir se para fora do expediente. Storage e backups seguem cobrados. Prod Multi-AZ em sa-east-1, 30–100 GB e retenção básica. |
-| NAT Gateway + processamento | ~33 + tráfego | 204–300 | Stage: 1 gateway em us-east-1 ligado 730 h; referência US$ 0,045/h e US$ 0,045/GB. Prod: 3 gateways em sa-east-1. Egress pode ser adicional. |
-| ALB + LCU | 25–60 | 30–80 | Um balanceador por ambiente, pouco tráfego; LCU varia com conexões/bytes/regras. |
-| Redis/ElastiCache | 0–60 | 60–180 | Stage pode omitir se não precisar de estado compartilhado; produção inclui instância pequena para rate limit/JWKS. |
+| ECS/Fargate — API + worker | 11 | 320 | Stage: API (1 vCPU/2 GB) + worker (0,25 vCPU/0,5 GB), 176 h/mês; preços Fargate Linux/x86 em us-east-1. Prod: 2 tasks API + 1 worker; faixa contempla alguma escala. |
+| RDS PostgreSQL + storage/backups | 15 | 260 | Stage: menor instância Single-AZ, 20 GB de storage, sem backup. Prod: Multi-AZ, storage e retenção operacional. |
+| NAT Gateway + processamento | 33 | 245 | Stage: 1 gateway em us-east-1 ligado 730 h; referência US$ 0,045/h e US$ 0,045/GB. Prod: 3 gateways em sa-east-1. Egress pode ser adicional. |
+| ALB + LCU | 16 | 45 | Um balanceador por ambiente, pouco tráfego; LCU varia com conexões/bytes/regras. |
+| Redis/ElastiCache | 0 | 90 | Stage pode omitir se não precisar de estado compartilhado; produção inclui instância pequena para rate limit/JWKS. |
 | Jenkins CD | — | 70–200 compartilhado | Controller persistente e agentes efêmeros. A faixa total considera uso baixo/moderado; agents adicionais elevam o custo. |
-| Logs, métricas, artifacts, S3/CDN, ECR, KMS/secrets | 60–150 | 100–250 | Retenção inicial moderada, assets e imagens pequenos; WAF externo não incluso. |
+| Logs, métricas, artifacts, S3/CDN, ECR, KMS/secrets | 13 | 90 | Retenção inicial moderada, assets e imagens pequenos; WAF externo não incluso. |
 
 O maior piso de custo é infraestrutura sempre ligada: três NAT Gateways de produção representam aproximadamente **US$ 204/mês antes de processar GB**. Stage com um NAT em us-east-1 soma **US$ 32,85/mês** se mantido por 730 h. Cada GB processado pelo NAT tem tarifa regional; transferência inter-regional e internet podem somar custos. Avaliar VPC endpoints após medir serviços acessados.
 
 ## Stage em horário comercial na Virginia
 
-A agenda de referência é 8 horas/dia por 22 dias úteis em America/Sao_Paulo:
-176 h/mês (24,1% de 730 h). O ambiente fica em us-east-1 e usa uma AZ para
-reduzir custo; não comprova alta disponibilidade regional ou latência de
-usuários no Brasil.
+O valor fechado do Stage é **US$ 88/mês**.
 
-| Item | Estimativa | Premissa |
-| --- | ---: | --- |
-| ECS/Fargate API + worker | **~US$ 10,86/mês** | API 1 vCPU/2 GB + worker 0,25 vCPU/0,5 GB por 176 h, preços públicos us-east-1. Economia ~US$ 34/mês versus mesmas tasks 24/7. |
-| NAT Gateway | **US$ 32,85/mês + tráfego** | Um NAT por 730 h, a US$ 0,045/h. |
-| ALB | **US$ 16,43/mês + LCU** | Um ALB por 730 h, a US$ 0,0225/h; LCUs são variáveis. |
-| Subtotal conhecido | **~US$ 60,14/mês** | Não inclui RDS, storage/backups, logs, egress, NAT por GB, LCU ou outros serviços. |
-| RDS | **Pendente** | Definir classe, storage, retenção e se a instância será parada fora do expediente. |
+| Item | Valor mensal |
+| --- | ---: |
+| ECS/Fargate API + worker, 176 h | US$ 11 |
+| RDS PostgreSQL menor Single-AZ | US$ 15 |
+| NAT Gateway em us-east-1 | US$ 33 |
+| ALB | US$ 16 |
+| Logs, storage e serviços auxiliares | US$ 13 |
+| Redis | US$ 0 |
+| Backup do RDS | US$ 0 |
 
-Se o Stage mantiver um NAT em us-east-1 em vez de dois NATs em São Paulo, o
-custo fixo estimado cai de ~US$ 136 para ~US$ 32,85/mês, redução de ~US$ 103.
-Essa comparação não inclui tráfego e custos de transferência entre regiões.
-
-### Agenda de operação sugerida
-
-- Agendar API e worker para escala zero fora da janela e retornar à capacidade prevista antes do expediente.
-- Se o RDS for parado, iniciá-lo primeiro e aguardar readiness; iniciar API/worker depois. Ao desligar, parar aplicações antes do banco.
-- Storage e backups do RDS continuam cobrados quando a instância está parada; confirmar limites e comportamento atuais na documentação AWS.
-- Manter ALB e NAT custa por hora mesmo com tasks paradas. Removê-los pode reduzir custo, mas exige automação IaC para recriação e amplia o tempo de ativação.
-- Stage não deve conter dados financeiros reais e precisa ser isolado por conta, rede, secrets e permissões. Definir alertas de orçamento.
+O Stage não possui backup gerenciado nem retenção de snapshots neste cenário.
+Ele deve usar dados sintéticos ou anonimizados. O NAT e o ALB permanecem
+provisionados durante o mês; por isso continuam cobrando por hora mesmo quando
+as tasks estão desligadas. O custo de tráfego acima do volume inicial pode
+aumentar a fatura.
 
 ### Quando usar o stage agendado
 
@@ -162,6 +145,6 @@ estimativa antes da compra:
 - [AWS Price List API e arquivos oficiais por região](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-the-aws-price-list-bulk-api-fetching-price-list-files-manually.html).
 - [AWS Pricing Calculator](https://calculator.aws/).
 
-As referências aproximadas de NAT são US$ 0,093 por gateway-hora em `sa-east-1` e US$ 0,045 por gateway-hora em `us-east-1`; cobrança por GB processado também varia por região. Os demais intervalos agregam sizing preliminar e margens
+As referências de cálculo de NAT usadas são US$ 0,093 por gateway-hora em `sa-east-1` e US$ 0,045 por gateway-hora em `us-east-1`; cobrança por GB processado também varia por região. Os demais intervalos agregam sizing preliminar e margens
 para storage/LCU/telemetria, não uma leitura de fatura real. Não são valores
 garantidos nem compromisso financeiro.
