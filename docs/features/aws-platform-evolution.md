@@ -93,7 +93,7 @@ de forks.
 
 ## Referências
 
-- [ADR-0019 — AWS, ECS/Fargate e GitHub Actions](../adr/0019-aws-ecs-e-jenkins-cd.md)
+- [ADR-0019 — AWS, ECS/Fargate e GitHub Actions](../adr/0019-aws-ecs-e-GitHub Actions-cd.md)
 - [Proposta de arquitetura evolutiva](../architecture/proposta-arquitetura-evolutiva.md)
 - [CI GitHub Actions](../../.github/workflows/ci.yml)
 - [Arquitetura-alvo](../architecture/target-deployment.md)
