@@ -44,6 +44,10 @@ final class OutboxPostgresTest extends TestCase
         self::assertSame(1, (int) DB::table('outbox_events')->value('schema_version'));
         self::assertSame(0, DB::table('daily_balances')->count());
 
+        DB::table('outbox_events')->where('account_id', self::ACCOUNT_A)->update([
+            'available_at' => now()->subMinute(),
+        ]);
+
         $this->withToken('postgres-test-token')
             ->getJson('/api/v1/daily-balances?from=2026-12-01&to=2026-12-01')
             ->assertOk()
