@@ -16,9 +16,9 @@ pendentes ou alternativas futuras.
 > processos separados. PostgreSQL guarda lançamentos, outbox e projeção. Não há
 > broker externo. O provedor OIDC de produção ainda não foi escolhido; Keycloak
 > é usado apenas no ambiente local de demonstração. O alvo de cloud está
-> definido para AWS como cloud única, com ECS/Fargate e Jenkins no CD, ainda
+> definido para AWS como cloud única, com ECS/Fargate e GitHub Actions no CD, ainda
 > não provisionado; consulte a [arquitetura de implantação](target-deployment.md)
-> e a [ADR-0019](../adr/0019-aws-ecs-e-jenkins-cd.md).
+> e a [ADR-0019](../adr/0019-aws-ecs-e-GitHub Actions-cd.md).
 
 ## Escopo e capacidades
 
@@ -102,9 +102,9 @@ flowchart LR
 - A API de lançamentos continua disponível durante parada do worker enquanto
   PostgreSQL estiver disponível; o saldo pode ficar atrasado.
 - A arquitetura de stage/produção usa AWS como cloud única, ECS/Fargate como
-  primeira implantação e Jenkins para CD; ainda não foi provisionada.
+  primeira implantação e GitHub Actions para CD; ainda não foi provisionada.
   Kubernetes/múltiplos clusters ou regiões AWS são evolução condicional. Ver
-  [arquitetura-alvo](target-deployment.md) e [ADR-0019](../adr/0019-aws-ecs-e-jenkins-cd.md).
+  [arquitetura-alvo](target-deployment.md) e [ADR-0019](../adr/0019-aws-ecs-e-GitHub Actions-cd.md).
 
 ## C3 — Componentes do backend
 
@@ -113,8 +113,8 @@ flowchart TB
     request["Request / Router"] --> correlation["Correlation ID"]
     correlation --> auth["OIDC authentication"]
     auth --> scope["Scope + isolamento por conta"]
-    scope --> controller["Controllers REST"]
-    controller --> usecase["Application use cases"]
+    scope --> runners hospedados["runners hospedadoss REST"]
+    runners hospedados --> usecase["Application use cases"]
     usecase --> domain["Domain<br/>LedgerEntry, Money, regras"]
     usecase --> ports["Ports de aplicação"]
     ports --> adapters["Adapters Eloquent / PostgreSQL"]
@@ -124,7 +124,7 @@ flowchart TB
     verifier --> jwks["IdP JWKS + cache Redis"]
 ```
 
-No registro, o controller valida o formato, o caso de uso aplica as regras e o
+No registro, o runners hospedados valida o formato, o caso de uso aplica as regras e o
 adaptador persiste em uma transação. A resposta HTTP não espera a projeção
 diária. Na leitura, o caso de uso consulta a projeção já calculada, respeitando
 o escopo da conta.
