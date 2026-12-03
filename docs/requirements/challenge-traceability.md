@@ -17,7 +17,7 @@ desenho ou teste unitário isolado não prova capacidade operacional.
 | Testes obrigatórios | PHPUnit unit/feature e PostgreSQL; specs frontend. CI configura execução e publicação de artefatos de coverage de frontend e backend. | Executar workflow e revisar cobertura de linhas/branches; completar concorrência e falhas restantes. | Frontend: 16 testes passam, 100% linhas e 65,82% branches nesta execução. Backend: execução pendente de acesso ao daemon Docker. |
 | Documentação e diagramas | README, blueprint, C4, features, NFRs, OpenAPI, eventos, ADRs, operação e custos. | Validar comandos em checkout limpo e publicar no repositório público do desafio. | Documentado; publicação depende de definir/autorização de destino GitHub público. |
 | Arquitetura de transição | Não há legado descrito no escopo. | Nenhuma para a entrega greenfield; iniciar desenho se surgir migração de legado. | Não aplicável ao escopo atual. |
-| Custos | Referência AWS e estimativa em [`cost-estimate.md`](../operations/cost-estimate.md). | Confirmar capacidade após ensaio, selecionar provedor/perfil e aprovar preços antes de contratação. | Estimativa ilustrativa; aprovação pendente. |
+| Custos | Estimativa fechada em [`cost-estimate.md`](../operations/cost-estimate.md), com produção US$ 1.050, pré-produção US$ 525 e Jenkins US$ 120. | Confirmar consumo real após ensaio e revisar se tráfego, impostos ou DR forem adicionados. | Documentado; validação de consumo real pendente. |
 
 ## Verificações desta revisão
 
