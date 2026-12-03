@@ -4,7 +4,7 @@
 
 Esta é a arquitetura-alvo proposta, não uma implantação existente. AWS é o
 único provedor cloud: produção fica em `sa-east-1` (São Paulo), enquanto stage fica em `us-east-1` (N. Virginia), isolados por conta
-e recursos. Stage usa uma AZ e pode ser desligado fora do horário comercial. A execução preferencial é ECS com AWS Fargate para API e worker;
+e recursos. Stage usa duas AZs, capacidade de pré-produção e pode ser desligado fora do horário comercial. A execução preferencial é ECS com AWS Fargate para API e worker;
 EKS só será reconsiderado se um requisito concreto exigir Kubernetes. Jenkins
 permanece como autoridade de CD, com controller fora do caminho de execução da
 aplicação e agents efêmeros. Stage em `us-east-1` não é recuperação regional. Para DR, escolher outra região e aprovar/exercitar RPO/RTO; uma falha em Virginia afeta o Stage.
@@ -60,7 +60,7 @@ flowchart LR
 | --- | --- |
 | AWS WAF + CloudFront | Serviços opcionais conforme ameaça, tráfego e custo. CloudFront serve assets e encaminha `/api/*` sem cache. Restringir acesso direto à origem conforme desenho aprovado. |
 | S3 privado | Artefatos estáticos versionados; acesso somente por Origin Access Control do CloudFront; sem segredos no bundle. |
-| ECS + AWS Fargate | Um cluster ECS por ambiente/conta. Fargate elimina gestão de nodes; tasks sem estado em sub-redes privadas e distribuídas por AZ. Avaliar EC2 capacity provider apenas se medições mostrarem vantagem de custo sustentada. |
+| ECS + AWS Fargate | Um cluster ECS por ambiente/conta. Fargate elimina gestão de nodes; tasks sem estado em sub-redes privadas e distribuídas por AZ; Stage mantém duas AZs para representar pré-produção. Avaliar EC2 capacity provider apenas se medições mostrarem vantagem de custo sustentada. |
 | ALB | Entrada HTTPS para o target group do ECS Service; health/readiness probes removem tasks não prontas do tráfego. |
 | API ECS Service | Mínimo de 2 tasks em AZs distintas; autoscaling por CPU/memória ou métrica de concorrência após ensaio; deployment circuit breaker e rollback habilitados. |
 | Worker ECS Service | Serviço separado, inicialmente 1 task; escala por idade/backlog da outbox. Indisponibilidade não impede gravação na outbox. |
