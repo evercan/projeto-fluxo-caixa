@@ -13,7 +13,9 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 final readonly class AuthenticateOidc
 {
-    public function __construct(private AccessTokenVerifier $verifier) {}
+    public function __construct(private AccessTokenVerifier $verifier)
+    {
+    }
 
     public function handle(Request $request, Closure $next): mixed
     {

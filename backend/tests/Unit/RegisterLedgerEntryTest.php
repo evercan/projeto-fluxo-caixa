@@ -15,11 +15,18 @@ final class RegisterLedgerEntryTest extends TestCase
 {
     public function test_it_builds_a_typed_entry_and_hashes_its_payload(): void
     {
-        $store = new InMemoryLedgerEntryStore;
+        $store = new InMemoryLedgerEntryStore();
         $useCase = new RegisterLedgerEntry($store);
 
         $result = $useCase->handle(
-            'entry-1', 'account-1', 'credit', '10.25', 'BRL', '2026-12-01', 'Venda', 'key-123456789012',
+            'entry-1',
+            'account-1',
+            'credit',
+            '10.25',
+            'BRL',
+            '2026-12-01',
+            'Venda',
+            'key-123456789012',
         );
 
         self::assertSame('entry-1', $store->registeredEntry?->id);
@@ -39,7 +46,7 @@ final class RegisterLedgerEntryTest extends TestCase
 
     public function test_it_rejects_unknown_entry_type_before_persisting(): void
     {
-        $store = new InMemoryLedgerEntryStore;
+        $store = new InMemoryLedgerEntryStore();
         $useCase = new RegisterLedgerEntry($store);
 
         $this->expectException(\ValueError::class);

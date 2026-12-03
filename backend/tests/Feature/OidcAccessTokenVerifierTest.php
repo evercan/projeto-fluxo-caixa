@@ -63,7 +63,7 @@ final class OidcAccessTokenVerifierTest extends TestCase
 
     public function test_it_verifies_signature_required_claims_account_and_scopes(): void
     {
-        $identity = (new OidcAccessTokenVerifier)->verify($this->token());
+        $identity = (new OidcAccessTokenVerifier())->verify($this->token());
 
         self::assertInstanceOf(VerifiedIdentity::class, $identity);
         self::assertSame('merchant-user', $identity->subject);
@@ -76,7 +76,7 @@ final class OidcAccessTokenVerifierTest extends TestCase
     {
         $this->expectException(InvalidAccessToken::class);
 
-        (new OidcAccessTokenVerifier)->verify($this->token(['aud' => 'another-api']));
+        (new OidcAccessTokenVerifier())->verify($this->token(['aud' => 'another-api']));
     }
 
     public function test_it_rejects_a_token_with_an_invalid_signature(): void
@@ -85,14 +85,14 @@ final class OidcAccessTokenVerifierTest extends TestCase
         self::assertNotFalse($otherPrivateKey);
         $this->expectException(InvalidAccessToken::class);
 
-        (new OidcAccessTokenVerifier)->verify($this->token([], $otherPrivateKey));
+        (new OidcAccessTokenVerifier())->verify($this->token([], $otherPrivateKey));
     }
 
     public function test_it_rejects_a_token_with_an_invalid_account_claim(): void
     {
         $this->expectException(InvalidAccessToken::class);
 
-        (new OidcAccessTokenVerifier)->verify($this->token(['account_id' => 'not-a-uuid']));
+        (new OidcAccessTokenVerifier())->verify($this->token(['account_id' => 'not-a-uuid']));
     }
 
     public function test_it_fails_closed_when_the_jwks_endpoint_is_unavailable(): void
@@ -101,7 +101,7 @@ final class OidcAccessTokenVerifierTest extends TestCase
         Http::fake([self::JWKS_URL => Http::response([], 503)]);
         $this->expectException(IdentityProviderUnavailable::class);
 
-        (new OidcAccessTokenVerifier)->verify($this->token());
+        (new OidcAccessTokenVerifier())->verify($this->token());
     }
 
     /** @param array<string,mixed> $overrides */

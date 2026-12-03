@@ -14,7 +14,8 @@ final readonly class LedgerEntry
         public string $businessDate,
         public string $description,
         public ?string $createdAt = null,
-    ) {}
+    ) {
+    }
 
     /** @return array{id:string,type:string,amount:string,currency:string,business_date:string,description:string,created_at:?string} */
     public function toArray(): array
