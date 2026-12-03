@@ -10,7 +10,7 @@ As conclusões distinguem **implementado** de **planejado**. A arquitetura de pr
 
 O núcleo transacional está razoavelmente dimensionado: monólito modular, PostgreSQL, idempotência e outbox são coerentes com a necessidade de preservar lançamentos mesmo quando o consolidador falha. A projeção assíncrona também tem justificativa explícita na meta de consulta e desacopla o worker do caminho HTTP.
 
-O maior risco de excesso estava na **plataforma-alvo**: AWS para produção, GCP para stage e um terceiro cluster EKS para plataforma, além de Rancher e SonarQube autogerenciado. Foi adotado AWS como provedor único e ECS/Fargate como execução padrão; GitHub Actions permanece no CD. A topologia AWS anterior baseada em EKS segue apenas como contexto histórico na ADR-0017, substituída pela ADR-0019. O cenário regional foi ajustado: produção em `sa-east-1` e Stage econômico em `us-east-1`, agendado. O valor fechado de planejamento é **US$ 1.575/mês**: produção US$ 1.050, Stage/Pré-produção US$ 525 e GitHub Actions US$ 120. O Stage usa duas AZs, capacidade equivalente a 50% da produção, o menor RDS Single-AZ e não possui backup.
+O maior risco de excesso estava na **plataforma-alvo**: AWS para produção, outro provedor para stage e um terceiro cluster Kubernetes para plataforma, além de Rancher e SonarQube autogerenciado. Foi adotado AWS como provedor único e ECS/Fargate como execução padrão; GitHub Actions permanece no CD. A topologia AWS anterior baseada em Kubernetes segue apenas como contexto histórico na ADR-0017, substituída pela ADR-0019. O cenário regional foi ajustado: produção em `sa-east-1` e Stage econômico em `us-east-1`, agendado. O valor fechado de planejamento é **US$ 1.575/mês**: produção US$ 1.050, Stage/Pré-produção US$ 525 e GitHub Actions sem custo adicional de runner hospedado. O Stage usa duas AZs, capacidade equivalente a 50% da produção, o menor RDS Single-AZ e não possui backup.
 
 Há também uma **stack local de observabilidade com nove serviços** enquanto traces da aplicação ainda não são exportados, Alertmanager não notifica e parte das métricas vem de consultas de logs. Isso é útil como laboratório, mas custa bastante para a necessidade local e ainda não comprova observabilidade fim a fim.
 
@@ -20,7 +20,7 @@ Recomendação: manter o desenho do domínio e reduzir primeiro o número de pla
 
 | Área | Evidência observada | Avaliação | Direção proposta |
 | --- | --- | --- | --- |
-| Cloud e orquestração | Alvo revisado para AWS apenas e ECS/Fargate; sem evidência atual que exija control plane Kubernetes, nodes ou Rancher. | **EKS seria complexidade provável sem requisito específico.** AWS reduz variedade de provedores; ECS remove gestão de cluster Kubernetes. | Usar ECS/Fargate como padrão. Reavaliar EKS somente com requisito concreto de ecossistema Kubernetes, portabilidade ou políticas que ECS não cubra. |
+| Cloud e orquestração | Alvo revisado para AWS apenas e ECS/Fargate; sem evidência atual que exija control plane Kubernetes, nodes ou Rancher. | **Kubernetes seria complexidade provável sem requisito específico.** AWS reduz variedade de provedores; ECS remove gestão de cluster Kubernetes. | Usar ECS/Fargate como padrão. Reavaliar Kubernetes somente com requisito concreto de ecossistema Kubernetes, portabilidade ou políticas que ECS não cubra. |
 | CI/CD e gestão | `.github/workflows/ci.yml` já executa validação em GitHub Actions; GitHub Actions permanece autoridade de CD. GitHub Actionsfile, SonarQube e ZAP ainda não estão configurados. | **Separação adequada se os papéis não duplicarem:** CI valida cada mudança; GitHub Actions constrói/release/deploy. | Formalizar CI como checks obrigatórios no GitHub e GitHub Actions como CD. Adicionar scans incrementais se aprovados; evitar GitHub Actions e GitHub Actions rodarem pipelines completos de CI redundantes. |
 | Observabilidade local | Compose de `observabilidade/` contém Prometheus, Grafana, Alertmanager, Blackbox, exporters, OTel Collector, Tempo, Loki e Alloy. ADR-0011 registra tracing da aplicação incompleto e ausência de destino externo de alertas. | **Médio/alto — amplitude acima do uso atual.** Cobertura existe, mas parte da stack não recebe sinais úteis ainda. | Manter a stack completa como perfil opcional. Para o ciclo padrão, oferecer perfil mínimo com logs estruturados, health checks e métricas essenciais; habilitar traces e armazenamento dedicado junto com instrumentação real. |
 | Camadas backend | Laravel organizado em Domain/Application/Infrastructure, portas e adaptadores; domínio financeiro tem invariantes próprias. | **Não classificado como excesso por si só.** A separação protege regras de dinheiro e facilita testar sem Eloquent. O risco é criar interface/mapeamento para cada operação trivial. | Preservar limites de domínio; revisar abstrações pelo critério “há mais de uma implementação, regra isolável ou motivo de teste?” Remover portas/mappers sem consumidor ou política independente. |
@@ -66,11 +66,11 @@ representativo ou incidente mostrar gargalo concreto:
 - Escalar API horizontalmente e worker de forma independente; configurar pool/limites para não saturar PostgreSQL.
 - Adotar Redis gerenciado quando houver múltiplas réplicas ou necessidade medida de rate limiting/JWKS compartilhados.
 - Instrumentar traces OTLP na API/worker e habilitar backend de telemetria com retenção e alertas que tenham dono/runbook.
-- Se ECS/Fargate não cobrir um requisito demonstrado, registrar avaliação de Kubernetes/EKS para uma etapa posterior; primeiro escalar horizontalmente e serviços AWS gerenciados.
+- Se ECS/Fargate não cobrir um requisito demonstrado, registrar avaliação de Kubernetes/Kubernetes para uma etapa posterior; primeiro escalar horizontalmente e serviços AWS gerenciados.
 
 ### Estágio 3 — Kubernetes e continuidade, se requisitos justificarem
 
-Só então considerar EKS, clusters separados ou implantação multi-região dentro
+Só então considerar clusters separados ou implantação multi-região dentro
 da AWS, se requisitos reais de disponibilidade, isolamento, portabilidade
 operacional ou escala justificarem o custo. Separar cluster de plataforma
 somente se o isolamento lógico e agents efêmeros não forem suficientes.
@@ -85,7 +85,7 @@ responsável, custo aprovado e exercício operacional.
 | Decisão | Evidência mínima antes de adotar |
 | --- | --- |
 | Kubernetes | Requisito de workload/política/portabilidade que plataforma gerenciada simples não atende; capacidade de operação e custo comparado. |
-| Kubernetes/EKS e múltiplos clusters/regiões AWS | Objetivo de disponibilidade, isolamento ou escala que ECS/Fargate não atenda; exercício operacional, análise de custo e equipe responsável. Permanecer em AWS; não usar segundo provedor cloud. |
+| Kubernetes/Kubernetes e múltiplos clusters/regiões AWS | Objetivo de disponibilidade, isolamento ou escala que ECS/Fargate não atenda; exercício operacional, análise de custo e equipe responsável. Permanecer em AWS; não usar segundo provedor cloud. |
 | Cluster de plataforma/Rancher | Necessidade comprovada de isolamento de credenciais e blast radius, gestão multi-cluster de escala e equipe responsável por patch/backup/on-call. |
 | GitHub Actions e ferramentas próprias de análise | GitHub Actions permanece porque foi solicitado para CD. Operar SonarQube próprio só com requisito de controle/localidade ou custo/integração que não se resolva com etapa hospedada; contabilizar horas e disponibilidade. |
 | Broker externo | Backlog/throughput ou contenção do polling PostgreSQL demonstrados; requisitos de fan-out/retenção/consumidores independentes; plano de dual-run e reconciliação. |
@@ -98,7 +98,7 @@ responsável, custo aprovado e exercício operacional.
 2. **CI obrigatório**: configurar branch protection para exigir os jobs existentes em `.github/workflows/ci.yml`; documentar o que eles cobrem e os gaps. GitHub Actions continua responsável pelo CD, não substitui checks de PR.
 3. **Completar gates de CI por prioridade**: primeiro lint/validação do OpenAPI e auditoria de dependências/imagens; depois análise estática adicional se houver requisito aprovado. DAST roda após deploy em stage pelo GitHub Actions, não em cada PR.
 4. **Separar perfis de execução local**: perfil essencial e perfil de observabilidade completo; deixar explícito no README quando usar cada um.
-5. **Escalar a partir de evidência**: ensaio autenticado para 50 req/s em setup representativo em São Paulo; registrar p95/p99, erros, conexões, lag da outbox e custo. Só considerar EKS/multi-cluster/multi-região AWS depois que carga e SLOs demonstrarem necessidade.
+5. **Escalar a partir de evidência**: ensaio autenticado para 50 req/s em setup representativo em São Paulo; registrar p95/p99, erros, conexões, lag da outbox e custo. Só considerar Kubernetes/multi-cluster/multi-região AWS depois que carga e SLOs demonstrarem necessidade.
 6. **Revisar abstrações em mudanças de domínio**: remover apenas as que adicionam indirection sem política/regra/alternativa concreta; não reescrever camadas por preferência estética.
 
 ## Validação contínua (CI) existente e pendente
