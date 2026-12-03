@@ -98,7 +98,10 @@ final class OutboxPostgresTest extends TestCase
         ], ['Idempotency-Key' => 'postgres-dead-letter-intent-001'])->assertCreated();
 
         $eventId = (string) DB::table('outbox_events')->value('id');
-        DB::table('outbox_events')->where('id', $eventId)->update(['event_type' => 'UnsupportedEvent']);
+        DB::table('outbox_events')->where('id', $eventId)->update([
+            'event_type' => 'UnsupportedEvent',
+            'available_at' => now()->subMinute(),
+        ]);
         config(['cashflow.outbox.max_attempts' => 1]);
 
         self::assertTrue($this->app->make(OutboxProcessor::class)->processNext());
@@ -108,7 +111,10 @@ final class OutboxPostgresTest extends TestCase
         $this->artisan('outbox:requeue-dead-letter', ['eventId' => $eventId])->assertExitCode(0);
         self::assertNull(DB::table('outbox_events')->where('id', $eventId)->value('dead_lettered_at'));
 
-        DB::table('outbox_events')->where('id', $eventId)->update(['event_type' => 'LedgerEntryRegistered']);
+        DB::table('outbox_events')->where('id', $eventId)->update([
+            'event_type' => 'LedgerEntryRegistered',
+            'available_at' => now()->subMinute(),
+        ]);
         self::assertTrue($this->app->make(OutboxProcessor::class)->processNext());
         self::assertSame('8.00', DB::table('daily_balances')->value('credits'));
     }
