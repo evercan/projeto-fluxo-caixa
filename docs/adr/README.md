@@ -45,6 +45,7 @@ futuras tenham histórico e motivação claros.
 | [0017](0017-operacao-de-producao-aws.md) | Baseline de operação de produção na AWS | Superseded by ADR-0019 (topologia) |
 | [0018](0018-gitflow-branches-e-releases.md) | GitFlow para branches e releases | Accepted |
 | [0019](0019-aws-ecs-e-jenkins-cd.md) | AWS único, ECS/Fargate e Jenkins para CD | Accepted |
+| [0020](0020-stage-us-east-1-production-sa-east-1.md) | Produção em São Paulo e stage econômico em Virginia | Accepted |
 
 O protocolo OAuth/OIDC é definido. O ambiente local usa Keycloak pelo overlay
 `dev-environment/compose.yaml`; o IdP externo de produção é gate de go-live. O
