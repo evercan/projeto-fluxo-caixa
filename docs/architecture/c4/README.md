@@ -22,9 +22,9 @@ apontamentos sobre decisões pendentes, consulte a
   entrada em produção.
 - O protocolo OIDC está decidido. Keycloak é somente o IdP local de dev; o
   fornecedor IdP de stage/prod ainda não foi escolhido. AWS é a única cloud
-  alvo; ECS/Fargate é a primeira implantação e Jenkins executa CD.
+  alvo; ECS/Fargate é a primeira implantação e GitHub Actions executa CD.
 - CDN/WAF são detalhes de implantação AWS, condicionados a requisitos e custo.
-  Consulte [implantação-alvo](../target-deployment.md) e [ADR-0019](../../adr/0019-aws-ecs-e-jenkins-cd.md).
+  Consulte [implantação-alvo](../target-deployment.md) e [ADR-0019](../../adr/0019-aws-ecs-e-GitHub Actions-cd.md).
 - Os containers `app` e `worker` executam a mesma imagem Laravel; são
   processos com responsabilidades e comandos distintos. A SPA é uma imagem
   separada, baseada em Nginx.
