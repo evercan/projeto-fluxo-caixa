@@ -10,7 +10,7 @@ As conclusões distinguem **implementado** de **planejado**. A arquitetura de pr
 
 O núcleo transacional está razoavelmente dimensionado: monólito modular, PostgreSQL, idempotência e outbox são coerentes com a necessidade de preservar lançamentos mesmo quando o consolidador falha. A projeção assíncrona também tem justificativa explícita na meta de consulta e desacopla o worker do caminho HTTP.
 
-O maior risco de excesso estava na **plataforma-alvo**: AWS para produção, GCP para stage e um terceiro cluster EKS para plataforma, além de Rancher e SonarQube autogerenciado. Foi adotado AWS como provedor único e ECS/Fargate como execução padrão; Jenkins permanece no CD. A topologia AWS anterior baseada em EKS segue apenas como contexto histórico na ADR-0017, substituída pela ADR-0019. A estimativa preliminar atual para stage + produção + Jenkins é **US$ 1.220–2.800/mês** (cerca de **R$ 6.710–15.400** usando R$ 5,50/USD); a recuperação regional opcional acrescenta **US$ 150–600/mês**. Os valores dependem de sizing e tráfego; ver composição e premissas em [estimativa de custos](../operations/cost-estimate.md).
+O maior risco de excesso estava na **plataforma-alvo**: AWS para produção, GCP para stage e um terceiro cluster EKS para plataforma, além de Rancher e SonarQube autogerenciado. Foi adotado AWS como provedor único e ECS/Fargate como execução padrão; Jenkins permanece no CD. A topologia AWS anterior baseada em EKS segue apenas como contexto histórico na ADR-0017, substituída pela ADR-0019. O cenário regional foi ajustado: produção em `sa-east-1` e stage econômico em `us-east-1`, agendado. O total combinado está pendente de recálculo; o subtotal conhecido do Stage é ~US$ 60/mês antes do RDS e itens variáveis. A faixa anterior foi supersedida; ver [estimativa de custos](../operations/cost-estimate.md).
 
 Há também uma **stack local de observabilidade com nove serviços** enquanto traces da aplicação ainda não são exportados, Alertmanager não notifica e parte das métricas vem de consultas de logs. Isso é útil como laboratório, mas custa bastante para a necessidade local e ainda não comprova observabilidade fim a fim.
 
@@ -94,11 +94,11 @@ responsável, custo aprovado e exercício operacional.
 
 ## Sequência recomendada
 
-1. **Primeira implantação**: monólito modular, PostgreSQL gerenciado e worker em ECS/Fargate na AWS; Jenkins conduz CD. Usar uma única cloud (AWS) e manter stage/prod isolados.
+1. **Primeira implantação**: monólito modular, PostgreSQL gerenciado e worker em ECS/Fargate na AWS; Jenkins conduz CD. Usar uma única cloud (AWS), produção em São Paulo e stage em Virginia; manter contas e dados isolados.
 2. **CI obrigatório**: configurar branch protection para exigir os jobs existentes em `.github/workflows/ci.yml`; documentar o que eles cobrem e os gaps. Jenkins continua responsável pelo CD, não substitui checks de PR.
 3. **Completar gates de CI por prioridade**: primeiro lint/validação do OpenAPI e auditoria de dependências/imagens; depois análise estática adicional se houver requisito aprovado. DAST roda após deploy em stage pelo Jenkins, não em cada PR.
 4. **Separar perfis de execução local**: perfil essencial e perfil de observabilidade completo; deixar explícito no README quando usar cada um.
-5. **Escalar a partir de evidência**: ensaio autenticado para 50 req/s em stage ECS com sizing equivalente; registrar p95/p99, erros, conexões, lag da outbox e custo. Só considerar EKS/multi-cluster/multi-região AWS depois que carga e SLOs demonstrarem necessidade.
+5. **Escalar a partir de evidência**: ensaio autenticado para 50 req/s em setup representativo em São Paulo; registrar p95/p99, erros, conexões, lag da outbox e custo. Só considerar EKS/multi-cluster/multi-região AWS depois que carga e SLOs demonstrarem necessidade.
 6. **Revisar abstrações em mudanças de domínio**: remover apenas as que adicionam indirection sem política/regra/alternativa concreta; não reescrever camadas por preferência estética.
 
 ## Validação contínua (CI) existente e pendente
