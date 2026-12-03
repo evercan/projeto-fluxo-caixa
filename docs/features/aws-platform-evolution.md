@@ -41,7 +41,7 @@ EKS condicionada a requisito técnico comprovado.
   aprovação e promoção do mesmo artefato à produção.
 - GitHub Actions executa CI em push/PR e fornece checks obrigatórios para
   integração de código.
-- Contas, redes, dados, segredos e permissões de stage e produção são isolados.
+- Contas, redes, dados, segredos e permissões de stage e produção são isolados. Produção fica em `sa-east-1`; stage econômico fica em `us-east-1`, uma AZ e com agenda de horário comercial. Carga e latência de usuários brasileiros devem ser validadas em setup representativo em São Paulo. Stage não substitui DR.
 - Serviços como RDS, Redis, CloudFront, WAF e recuperação regional são adotados
   conforme requisitos aprovados, sizing e custo; não são presumidos por padrão.
 
@@ -86,7 +86,7 @@ de forks.
   promoção até correção ou exceção formal com responsável e prazo.
 - Dada aprovação de produção, então Jenkins promove o mesmo digest validado em
   stage, registra evidências e oferece rollback para a versão anterior.
-- Stage e produção estão em AWS com isolamento de conta/rede/configuração; não
+- Stage está em `us-east-1` e produção em `sa-east-1`, com isolamento de conta/rede/configuração; não
   há dependência de GCP ou cluster Kubernetes no caminho padrão.
 - Adoção futura de EKS exige ADR com requisito, custo comparativo e capacidade
   operacional demonstrados.
