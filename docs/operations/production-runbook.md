@@ -5,9 +5,7 @@ provisionados. O go-live depende dos gates no final deste documento.
 
 ## Ambientes e plataforma
 
-- **Cloud:** AWS é o único provedor. Stage e produção ficam em `sa-east-1`, com
-  isolamento de conta, VPC, dados, secrets e permissões. Recuperação em
-  Stage em Virginia não conta como DR; recuperação regional deve ser em região distinta e dependerá de RPO/RTO aprovados.
+- **Cloud:** AWS é o único provedor. Produção fica em `sa-east-1` (São Paulo); Stage fica em `us-east-1` (N. Virginia), em conta e VPC isoladas, uma AZ, com dados, secrets e permissões próprios. Stage pode operar em horário comercial. Ele não conta como DR; recuperação regional deve ser em terceira região aprovada conforme RPO/RTO.
 - **Execução:** ECS com AWS Fargate é o padrão. API começa com 2 tasks em AZs
   distintas; worker é um ECS Service separado, inicialmente 1 task e escala
   guiada por idade/backlog. Validar sizing e custo no ensaio antes de ajustar.
