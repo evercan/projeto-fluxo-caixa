@@ -5,7 +5,7 @@
 Esta é a arquitetura-alvo proposta, não uma implantação existente. AWS é o
 único provedor cloud: produção fica em `sa-east-1` (São Paulo), enquanto stage fica em `us-east-1` (N. Virginia), isolados por conta
 e recursos. Stage usa duas AZs, capacidade de pré-produção e pode ser desligado fora do horário comercial. A execução preferencial é ECS com AWS Fargate para API e worker;
-EKS só será reconsiderado se um requisito concreto exigir Kubernetes. GitHub Actions
+Kubernetes só será reconsiderado se um requisito concreto exigir Kubernetes. GitHub Actions
 permanece como autoridade de CD, com controller fora do caminho de execução da
 aplicação e agents efêmeros. Stage em `us-east-1` não é recuperação regional. Para DR, escolher outra região e aprovar/exercitar RPO/RTO; uma falha em Virginia afeta o Stage.
 
