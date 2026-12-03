@@ -110,7 +110,7 @@ final class EloquentCashflowStore implements LedgerEntryStore
     private function replay(IdempotencyRecordModel $record, string $payloadHash): array
     {
         if (! hash_equals((string) $record->payload_hash, $payloadHash)) {
-            throw new IdempotencyConflict;
+            throw new IdempotencyConflict();
         }
 
         $entry = LedgerEntryModel::query()->findOrFail($record->entry_id);
