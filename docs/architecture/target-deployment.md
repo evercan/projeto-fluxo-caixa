@@ -16,7 +16,7 @@ serviços, com sizing separado. Logs de produção retidos por 30 dias; dados
 operacionais elegíveis expurgados após 1 ano, sujeitos à reconciliação e
 validação legal. As metas de serviço estão em
 [ADR-0017](../adr/0017-operacao-de-producao-aws.md) e a revisão de plataforma
-em [ADR-0019](../adr/0019-aws-ecs-e-jenkins-cd.md) e [ADR-0020](../adr/0020-stage-us-east-1-production-sa-east-1.md). Stage Virginia valida funcionalidade; desempenho com latência brasileira requer ambiente representativo em São Paulo.
+em [ADR-0019](../adr/0019-aws-ecs-e-github-actions.md) e [ADR-0020](../adr/0020-stage-us-east-1-production-sa-east-1.md). Stage Virginia valida funcionalidade; desempenho com latência brasileira requer ambiente representativo em São Paulo.
 
 ## Diagrama
 
