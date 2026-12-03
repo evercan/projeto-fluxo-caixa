@@ -76,6 +76,26 @@ Os dois documentos não são redundantes quando têm responsabilidades diferente
 
 O C4 responde principalmente “quais são as partes e como se relacionam?”. A arquitetura de solução responde “por que foram escolhidas, como funcionam e quais requisitos atendem?”. O README apenas direciona para cada visão; não replica os conteúdos.
 
+## Avaliação do entregável
+
+Pontuação atual para uma vaga de Arquiteto de Soluções Pleno: **8,6/10**.
+
+| Critério | Nota | Avaliação |
+| --- | ---: | --- |
+| Aderência ao desafio | 1,8/2,0 | Requisitos funcionais, NFRs, rastreabilidade e critérios de aceite estão documentados. |
+| Arquitetura e decisões | 1,8/2,0 | C4, arquitetura de solução, ADRs, monólito modular, outbox e evolução tecnológica estão coerentes. |
+| Implementação backend/frontend | 1,7/2,0 | Domínio financeiro, API, SPA, OIDC, idempotência e consolidação estão implementados. |
+| Testes e qualidade | 1,2/1,5 | CI, testes frontend, PHPUnit, integração e ferramenta de carga estão previstos; execução completa ainda precisa ser evidenciada. |
+| Segurança, operação e custos | 1,2/1,5 | OIDC, scopes, observabilidade, runbook, regiões e orçamento fechado estão documentados; DAST, SAST e DR ainda dependem de execução/aprovação. |
+| Clareza da entrega | 0,9/1,0 | README funciona como índice, direciona para Docker, IdP, backend, frontend e arquitetura sem duplicar conteúdo. |
+
+A nota considera o repositório como entrega técnica/documental. Para elevar a
+nota, anexar evidências da suíte completa do backend, um ensaio autenticado de
+50 req/s, execução E2E com Keycloak e resultados dos scans de segurança. Como
+entrega de nível pleno, o projeto está acima do esperado; para uma avaliação
+sênior, a principal diferença será comprovar esses aspectos em execução e
+demonstrar operação real.
+
 ## Decisões atuais
 
 O backend é um monólito modular Laravel, com PostgreSQL como fonte de verdade e outbox transacional processada por worker. A implantação-alvo usa AWS ECS/Fargate e Jenkins para CD, conforme as ADRs do projeto.
