@@ -66,6 +66,7 @@ ensaio autenticado de `/api/v1/daily-balances` descrito em
 - [Contrato HTTP OpenAPI](docs/api/openapi.yaml)
 - [Contrato interno do evento outbox](docs/events/README.md)
 - [Decisões arquiteturais (ADRs)](docs/adr/README.md)
+- [Fluxo GitFlow](docs/operations/gitflow.md)
 - [Plano de segurança e operação](docs/operations/security-and-operations.md)
 - [Runbook de produção](docs/operations/production-runbook.md)
 - [Estimativa de custos](docs/operations/cost-estimate.md)

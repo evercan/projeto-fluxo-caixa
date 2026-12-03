@@ -58,11 +58,12 @@ final class OidcAccessTokenVerifierTest extends TestCase
             'e' => $this->base64UrlEncode($details['rsa']['e']),
         ];
 
-        Http::fake([self::JWKS_URL => Http::response(['keys' => [$this->jwk]], 200)]);
     }
 
     public function test_it_verifies_signature_required_claims_account_and_scopes(): void
     {
+        $this->fakeJwks();
+
         $identity = (new OidcAccessTokenVerifier())->verify($this->token());
 
         self::assertInstanceOf(VerifiedIdentity::class, $identity);
@@ -74,6 +75,7 @@ final class OidcAccessTokenVerifierTest extends TestCase
 
     public function test_it_rejects_a_token_with_the_wrong_audience(): void
     {
+        $this->fakeJwks();
         $this->expectException(InvalidAccessToken::class);
 
         (new OidcAccessTokenVerifier())->verify($this->token(['aud' => 'another-api']));
@@ -81,6 +83,7 @@ final class OidcAccessTokenVerifierTest extends TestCase
 
     public function test_it_rejects_a_token_with_an_invalid_signature(): void
     {
+        $this->fakeJwks();
         $otherPrivateKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
         self::assertNotFalse($otherPrivateKey);
         $this->expectException(InvalidAccessToken::class);
@@ -90,6 +93,7 @@ final class OidcAccessTokenVerifierTest extends TestCase
 
     public function test_it_rejects_a_token_with_an_invalid_account_claim(): void
     {
+        $this->fakeJwks();
         $this->expectException(InvalidAccessToken::class);
 
         (new OidcAccessTokenVerifier())->verify($this->token(['account_id' => 'not-a-uuid']));
@@ -102,6 +106,11 @@ final class OidcAccessTokenVerifierTest extends TestCase
         $this->expectException(IdentityProviderUnavailable::class);
 
         (new OidcAccessTokenVerifier())->verify($this->token());
+    }
+
+    private function fakeJwks(): void
+    {
+        Http::fake([self::JWKS_URL => Http::response(['keys' => [$this->jwk]], 200)]);
     }
 
     /** @param array<string,mixed> $overrides */
