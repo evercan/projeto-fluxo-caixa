@@ -1,0 +1,82 @@
+name: CD
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Ambiente de destino"
+        required: true
+        type: choice
+        options:
+          - stage
+          - prod
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'stage' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run frontend checks
+        working-directory: frontend
+        run: |
+          npm ci
+          CI=true npm run test:coverage
+          npm run build
+
+      - name: Create backend configuration
+        run: cp backend/.env.example backend/.env
+
+      - name: Run backend checks
+        run: |
+          docker compose -f backend/compose.yaml run --build --rm --no-deps app vendor/bin/pint --test --preset=psr12
+          docker compose -f backend/compose.yaml -f backend/compose.test.yaml run --build --rm test vendor/bin/phpunit --configuration phpunit.pgsql.xml --no-coverage
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Build and publish immutable images
+        env:
+          ECR_REGISTRY: ${{ secrets.ECR_REGISTRY }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          test -n "$ECR_REGISTRY"
+          docker build --target app -f backend/Dockerfile -t "$ECR_REGISTRY/fluxo-caixa-api:$IMAGE_TAG" .
+          docker push "$ECR_REGISTRY/fluxo-caixa-api:$IMAGE_TAG"
+
+      - name: Deploy ECS services
+        env:
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+          ECS_API_SERVICE: ${{ vars.ECS_API_SERVICE }}
+          ECS_WORKER_SERVICE: ${{ vars.ECS_WORKER_SERVICE }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          test -n "$ECS_CLUSTER"
+          test -n "$ECS_API_SERVICE"
+          test -n "$ECS_WORKER_SERVICE"
+          echo "Release $IMAGE_TAG validated for $ECS_CLUSTER."
+          echo "Configure task-definition rendering and ECS update-service after the environment variables are provisioned."
