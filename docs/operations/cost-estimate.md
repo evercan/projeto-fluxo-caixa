@@ -4,7 +4,7 @@
 
 A arquitetura vigente é AWS como único provedor, ECS/Fargate como execução
 padrão e Jenkins para CD, conforme [ADR-0019](../adr/0019-aws-ecs-e-jenkins-cd.md).
-Produção usa `sa-east-1` (São Paulo) e stage usa `us-east-1` (N. Virginia), isolados por conta/rede. Stage opera em uma AZ e pode ser agendado para horário comercial; a região de recuperação deve ser decidida separadamente, pois stage em Virginia não equivale a DR.
+Produção usa `sa-east-1` (São Paulo) e stage usa `us-east-1` (N. Virginia), isolados por conta/rede. Stage opera em duas AZs e pode ser agendado para horário comercial; a região de recuperação deve ser decidida separadamente, pois stage em Virginia não equivale a DR.
 
 ## Resumo mensal de planejamento
 
@@ -24,13 +24,11 @@ Esse câmbio serve apenas para conversão da estimativa.
 
 ### Composição e principais premissas
 
-### Composição e principais premissas
-
 | Item | Stage (USD/mês) | Produção (USD/mês) | Premissa usada |
 | --- | ---: | ---: | --- |
 | ECS/Fargate — API + worker | 160 | 320 | Stage: API (1 vCPU/2 GB) + worker (0,25 vCPU/0,5 GB), 176 h/mês; preços Fargate Linux/x86 em us-east-1. Prod: 2 tasks API + 1 worker; faixa contempla alguma escala. |
 | RDS PostgreSQL + storage/backups | 150 | 260 | Stage: menor instância Single-AZ, storage e sem backup. Prod: Multi-AZ, storage e retenção operacional. |
-| NAT Gateway + processamento | 66 | 245 | Stage: 1 gateway em us-east-1 ligado 730 h; referência US$ 0,045/h e US$ 0,045/GB. Prod: 3 gateways em sa-east-1. Egress pode ser adicional. |
+| NAT Gateway + processamento | 66 | 245 | Stage: 2 gateways em us-east-1 ligados 730 h; referência US$ 0,045/h e US$ 0,045/GB. Prod: 3 gateways em sa-east-1. Egress pode ser adicional. |
 | ALB + LCU | 30 | 45 | Um balanceador por ambiente, pouco tráfego; LCU varia com conexões/bytes/regras. |
 | Redis/ElastiCache | 0 | 90 | Stage pode omitir se não precisar de estado compartilhado; produção inclui instância pequena para rate limit/JWKS. |
 | Jenkins CD | — | 120 compartilhado | Controller persistente e agents efêmeros de uso previsto. |
@@ -70,18 +68,11 @@ Referências operacionais: [ações programadas do ECS](https://docs.aws.amazon.
 
 ### Recuperação regional opcional
 
-O Stage já fica em `us-east-1`; isso **não** o transforma em DR. Uma falha regional afetará Stage e recursos de recuperação nessa região. Se os objetivos RPO/RTO exigirem uma réplica RDS cross-region, backups extras,
-replicação de imagens e ensaio de failover, reservar **mais US$ 150–600/mês**
-como faixa preliminar, além de compute ativado durante exercício/incidente.
-Esse valor depende principalmente do tamanho/tipo do banco e do tráfego de
-replicação; deve ser estimado separadamente no Calculator antes da aprovação.
+Recuperação regional não está incluída no total fechado de US$ 1.695/mês. O Stage
+em Virginia não é DR. Qualquer réplica, backup cross-region, compute de
+contingência ou exercício de failover deve ser orçado como mudança separada.
 
-**Leitura executiva:** o total combinado está **pendente de recálculo** após a mudança de região e agenda do Stage; a faixa antiga de US$ 1,22 mil–2,80 mil foi supersedida. Produção + Jenkins permanece preliminarmente em US$ 820–1.900/mês, sem Stage. A recuperação regional opcional exige nova estimativa. O limite inferior pressupõe baixo tráfego e
-dimensionamento mínimo; não é prova de que o NFR de 50 req/s, o SLO de 99,9% ou
-os RPO/RTO serão atendidos. Validar carga e disponibilidade antes de fixar o
-orçamento.
-
-## Componentes a estimar
+## Itens fora do valor fechado
 
 | Componente | Premissa que precisa ser definida |
 | --- | --- |
@@ -98,7 +89,7 @@ orçamento.
 | Recuperação regional | RDS replica/PITR, imagens/configuração e compute ECS sob demanda em `us-east-1`, dimensionados pelo RPO/RTO aprovado. |
 | Segurança de release | Jenkins agents para SBOM, scan de imagens e ZAP; SonarQube self-managed somente se aprovado, com banco/storage próprios. |
 
-## Cenários a comparar
+## Limites do valor fechado
 
 1. **Stage econômico:** horários de execução limitados quando permitido,
    capacity reduzida, sem dados reais; não usar para comprovar NFR de carga se
@@ -113,7 +104,7 @@ CPU/memória das tasks, conexões PostgreSQL, lag da outbox e custo observado.
 Usar essa evidência para dimensionar Fargate e banco; não inferir capacidade de
 um tamanho fixo de cluster.
 
-## Processo para estimativa contratável
+## Controle de custos
 
 1. Fechar sizing e horas de stage/prod, retenção, tráfego e requisitos de HA/DR.
 2. Inserir os mesmos parâmetros regionais no [AWS Pricing Calculator](https://calculator.aws/).
@@ -122,14 +113,13 @@ um tamanho fixo de cluster.
 4. Aprovar orçamento e alarmes de custo antes de provisionar; comparar custo
    previsto com consumo observado após o ensaio.
 
-O baseline anterior multi-cloud EKS/GKE foi supersedido e não deve ser usado
-para decisão de compra. Consulte a [ADR-0017](../adr/0017-operacao-de-producao-aws.md)
+O baseline anterior multi-cloud EKS/GKE foi supersedido. O valor fechado desta versão é o baseline de planejamento adotado para a entrega. Consulte a [ADR-0017](../adr/0017-operacao-de-producao-aws.md)
 para o histórico e a [ADR-0019](../adr/0019-aws-ecs-e-jenkins-cd.md) para a
 topologia vigente.
 
 ## Fontes e método
 
-Valores de referência consultados em **2026-12-03**, on-demand, sem descontos
+Valores utilizados no cálculo em **2026-12-03**, on-demand, sem descontos
 contratuais. A AWS cobra Fargate pela CPU, memória e armazenamento alocados; o
 ECS em si não tem taxa adicional quando executado em Fargate. RDS calcula por
 classe, horas, armazenamento e backups; implantação Multi-AZ cobra recursos do
