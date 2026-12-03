@@ -36,11 +36,11 @@ flowchart LR
 | Container | Responsabilidade | Estado / ambiente |
 | --- | --- | --- |
 | SPA Angular / Nginx | Entrega assets Angular e encaminha `/api/` ao proxy da API; fallback de rotas para `index.html`. | Implementado em `frontend/`, serviço Compose publicado em `127.0.0.1:8080`. |
-| Nginx | Recebe HTTP e encaminha requisições PHP por FastCGI. | Compose local; alvo de produção usa ALB/EKS e stage usa Load Balancer/GKE; TLS e recursos ainda não provisionados. |
+| Nginx | Recebe HTTP e encaminha requisições PHP por FastCGI. | Compose local; alvo AWS usa ALB/ECS para API; TLS e recursos ainda não provisionados. |
 | API Laravel | Autentica access tokens, autoriza scopes, executa casos de uso e responde JSON/OpenAPI. | Código presente em `backend/`. |
 | Worker Laravel | Processa a outbox e atualiza a projeção de saldos de forma idempotente. | Serviço `worker` no Compose, mesma imagem da API e comando diferente. |
-| PostgreSQL | Fonte transacional dos lançamentos, idempotência, eventos e saldos diários. | PostgreSQL 17 no Compose; alvo stage em Cloud SQL e produção em RDS Multi-AZ, ainda não provisionados. |
-| Redis | Cache de JWKS e backend compartilhado para rate limiting. | Redis 7 no Compose; alvo stage Memorystore e produção ElastiCache, ainda não provisionados. |
+| PostgreSQL | Fonte transacional dos lançamentos, idempotência, eventos e saldos diários. | PostgreSQL 17 no Compose; alvo AWS em RDS, ainda não provisionado. |
+| Redis | Cache de JWKS e backend compartilhado para rate limiting. | Redis 7 no Compose; alvo AWS ElastiCache se necessário para operação distribuída, ainda não provisionado. |
 | IdP OIDC do ambiente | Emite tokens e publica chaves para validação. | Keycloak 26.8.2 no Compose de desenvolvimento; IdP externo de stage/prod ainda não selecionado. |
 
 ## Limites de rede locais

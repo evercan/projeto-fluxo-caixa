@@ -21,11 +21,10 @@ apontamentos sobre decisões pendentes, consulte a
   local; o IdP de produção e o provisionamento cloud seguem como gates de
   entrada em produção.
 - O protocolo OIDC está decidido. Keycloak é somente o IdP local de dev; o
-  fornecedor IdP de stage/prod e a infraestrutura cloud ainda não foram escolhidos.
-- CDN/WAF são detalhes de implantação: ambas as variantes usam Imperva Cloud
-  WAF; AWS mantém CloudFront e GCP mantém External Application Load Balancer +
-  Cloud CDN para assets. As
-  escolhas e os fluxos estão no documento de [implantação-alvo](../target-deployment.md).
+  fornecedor IdP de stage/prod ainda não foi escolhido. AWS é a única cloud
+  alvo; ECS/Fargate é a primeira implantação e Jenkins executa CD.
+- CDN/WAF são detalhes de implantação AWS, condicionados a requisitos e custo.
+  Consulte [implantação-alvo](../target-deployment.md) e [ADR-0019](../../adr/0019-aws-ecs-e-jenkins-cd.md).
 - Os containers `app` e `worker` executam a mesma imagem Laravel; são
   processos com responsabilidades e comandos distintos. A SPA é uma imagem
   separada, baseada em Nginx.

@@ -41,9 +41,10 @@ futuras tenham histórico e motivação claros.
 | [0013](0013-retencao-e-expurgo-de-dados.md) | Retenção e expurgo de dados | Accepted |
 | [0014](0014-datas-timestamps-e-indices.md) | Datas, timestamps e índices de consulta | Accepted |
 | [0015](0015-ttl-e-uso-de-cache.md) | TTL padrão e limites de uso de cache | Accepted |
-| [0016](0016-waf-gerenciado-na-borda.md) | WAF gerenciado na borda das aplicações | Accepted |
-| [0017](0017-operacao-de-producao-aws.md) | Baseline de operação de produção na AWS | Accepted |
+| [0016](0016-waf-gerenciado-na-borda.md) | WAF gerenciado na borda das aplicações | Superseded by ADR-0019 (plataforma) |
+| [0017](0017-operacao-de-producao-aws.md) | Baseline de operação de produção na AWS | Superseded by ADR-0019 (topologia) |
 | [0018](0018-gitflow-branches-e-releases.md) | GitFlow para branches e releases | Accepted |
+| [0019](0019-aws-ecs-e-jenkins-cd.md) | AWS único, ECS/Fargate e Jenkins para CD | Accepted |
 
 O protocolo OAuth/OIDC é definido. O ambiente local usa Keycloak pelo overlay
 `dev-environment/compose.yaml`; o IdP externo de produção é gate de go-live. O

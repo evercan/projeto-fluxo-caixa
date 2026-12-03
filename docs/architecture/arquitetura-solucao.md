@@ -16,7 +16,9 @@ pendentes ou alternativas futuras.
 > processos separados. PostgreSQL guarda lançamentos, outbox e projeção. Não há
 > broker externo. O provedor OIDC de produção ainda não foi escolhido; Keycloak
 > é usado apenas no ambiente local de demonstração. O alvo de cloud está
-> definido, mas ainda não provisionado; consulte a [arquitetura de implantação](target-deployment.md).
+> definido para AWS como cloud única, com ECS/Fargate e Jenkins no CD, ainda
+> não provisionado; consulte a [arquitetura de implantação](target-deployment.md)
+> e a [ADR-0019](../adr/0019-aws-ecs-e-jenkins-cd.md).
 
 ## Escopo e capacidades
 
@@ -85,7 +87,7 @@ flowchart LR
 | Nginx da API | Receber tráfego HTTP e encaminhar ao PHP-FPM. | Implementado no Compose; TLS/ingress de produção pendentes. |
 | API Laravel | Validar token, scope e entrada; executar casos de uso e servir contratos REST. | Implementado. |
 | Worker Laravel | Processar eventos da outbox e atualizar a projeção sem tráfego HTTP. | Implementado no Compose com imagem da API e comando distinto. |
-| PostgreSQL | Guardar lançamentos, idempotência, outbox e projeções. | Implementado localmente; stage alvo em Cloud SQL e produção alvo em RDS Multi-AZ, ambos ainda não provisionados. |
+| PostgreSQL | Guardar lançamentos, idempotência, outbox e projeções. | Implementado localmente; alvo AWS RDS para stage e produção, ainda não provisionado. |
 | Redis | Cache JWKS e rate limiting compartilhado. | Implementado localmente; serviço de produção pendente. |
 | Broker externo | Kafka/RabbitMQ/SQS ou equivalente. | Não utilizado; avaliar apenas se volume, distribuição ou independência operacional justificarem. |
 
@@ -99,9 +101,10 @@ flowchart LR
   forma recuperável após o commit.
 - A API de lançamentos continua disponível durante parada do worker enquanto
   PostgreSQL estiver disponível; o saldo pode ficar atrasado.
-- A arquitetura de stage/produção foi definida, mas ainda não foi provisionada:
-  EKS em AWS para produção/plataforma e GKE Standard em GCP para stage. Ver
-  [arquitetura-alvo](target-deployment.md) e ADR-0017.
+- A arquitetura de stage/produção usa AWS como cloud única, ECS/Fargate como
+  primeira implantação e Jenkins para CD; ainda não foi provisionada.
+  Kubernetes/múltiplos clusters ou regiões AWS são evolução condicional. Ver
+  [arquitetura-alvo](target-deployment.md) e [ADR-0019](../adr/0019-aws-ecs-e-jenkins-cd.md).
 
 ## C3 — Componentes do backend
 

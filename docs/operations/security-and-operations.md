@@ -82,5 +82,5 @@ requisitos que a implantação deve aplicar.
 - Aplicar backup/PITR por 35 dias, snapshots mensais por 12 meses e réplica
   regional conforme o runbook. Testar restauração trimestral e failover regional
   semestralmente.
-- Antes de produção, cumprir os gates do runbook: TLS, IAM/workload identity,
-  secrets, alertas on-call, OIDC, Imperva, CI, carga e recuperação.
+- Antes de produção, cumprir os gates do runbook: TLS, ECS Task Roles, secrets,
+  alertas on-call, OIDC, proteção de borda aprovada, CI, carga e recuperação.
