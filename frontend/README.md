@@ -30,6 +30,31 @@ acessível pelo navegador e permita a origem correspondente em CORS.
 
 O Dockerfile usa build multi-stage, executa Nginx como usuário não root e entrega fallback para rotas SPA. `dev`, `stage` e `prod` devem usar URLs e redirect URIs próprias. As configurações compiladas são públicas e stage/prod devem usar TLS no ingress. Configure CSP no hosting incluindo somente as origens necessárias do IdP e da API. Os headers de segurança básicos são enviados pelo Nginx.
 
+## Arquitetura
+
+A aplicação frontend segue uma separação pragmática entre regras de apresentação,
+casos de uso, contratos de domínio e integrações externas:
+
+- `src/app/pages/`: páginas e componentes de tela, incluindo dashboard,
+  formulários e estados de carregamento/erro.
+- `src/app/domain/`: tipos, modelos e regras puras do domínio do frontend,
+  como lançamentos, saldos, períodos e estados de consolidação.
+- `src/app/application/`: casos de uso e serviços de aplicação que coordenam
+  ações da interface, validações e chamadas aos adaptadores.
+- `src/app/infrastructure/`: adaptadores HTTP, autenticação OIDC, interceptors
+  e integração com a API Laravel.
+- `src/environments/`: configuração por ambiente, como URL da API, issuer OIDC
+  e client ID. Essas configurações são públicas no bundle; nunca incluir
+  `client_secret`.
+- `src/app/app.routes.ts` e `src/app/app.config.ts`: composição da aplicação,
+  rotas e providers Angular.
+
+O frontend não acessa PostgreSQL, Redis ou qualquer persistência diretamente. A
+API Laravel é a única fronteira para dados financeiros. O login usa
+Authorization Code + PKCE; o access token é enviado como Bearer somente para a
+API configurada. A separação não cria microfrontends nem módulos independentes:
+é uma organização interna da SPA para manter regras e integrações testáveis.
+
 ## Fluxos disponíveis
 
 - Consulta paginada de lançamentos com filtro de período e busca local.
