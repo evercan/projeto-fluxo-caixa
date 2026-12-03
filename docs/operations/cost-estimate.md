@@ -9,18 +9,17 @@ Produção usa `sa-east-1` (São Paulo) e stage usa `us-east-1` (N. Virginia), i
 ## Resumo mensal de planejamento
 
 Esta é a estimativa fechada adotada para o projeto, em USD/mês, sem faixas.
-Produção fica em `sa-east-1`; Stage fica em `us-east-1`, em uma AZ, com
-execução do ECS por 176 horas mensais (8 horas por dia em 22 dias úteis).
+Produção fica em `sa-east-1`; Stage fica em `us-east-1`, em duas AZs, com capacidade de pré-produção e execução do ECS por 176 horas mensais (8 horas por dia em 22 dias úteis).
 Stage usa o menor RDS Single-AZ definido para o cenário e não mantém backup.
 
 | Ambiente | Valor mensal | Composição |
 | --- | ---: | --- |
 | Produção | **US$ 1.050** | ECS/Fargate, RDS PostgreSQL Multi-AZ, 3 NAT Gateways, ALB, Redis, observabilidade, armazenamento e tráfego inicial. |
-| Stage | **US$ 88** | ECS/Fargate agendado, RDS PostgreSQL menor Single-AZ, 1 NAT Gateway, ALB, logs e armazenamento. Sem backup de RDS e sem Redis. |
+| Stage/Pré-produção | **US$ 525** | ECS/Fargate com 2 tasks de API e worker, RDS PostgreSQL menor Single-AZ, 2 NAT Gateways, ALB, observabilidade e armazenamento. Sem backup de RDS. |
 | Jenkins CD compartilhado | **US$ 120** | Controller pequeno, disco, retenção de artefatos e agents efêmeros. |
-| **Total mensal** | **US$ 1.258** | Produção + Stage + Jenkins. |
+| **Total mensal** | **US$ 1.695** | Produção + Stage/Pré-produção + Jenkins. |
 
-Usando R$ 5,50 por dólar, o total de planejamento é **R$ 6.919/mês**.
+Usando R$ 5,50 por dólar, o total de planejamento é **R$ 9.323/mês**.
 Esse câmbio serve apenas para conversão da estimativa.
 
 ### Composição e principais premissas
@@ -29,31 +28,31 @@ Esse câmbio serve apenas para conversão da estimativa.
 
 | Item | Stage (USD/mês) | Produção (USD/mês) | Premissa usada |
 | --- | ---: | ---: | --- |
-| ECS/Fargate — API + worker | 11 | 320 | Stage: API (1 vCPU/2 GB) + worker (0,25 vCPU/0,5 GB), 176 h/mês; preços Fargate Linux/x86 em us-east-1. Prod: 2 tasks API + 1 worker; faixa contempla alguma escala. |
-| RDS PostgreSQL + storage/backups | 15 | 260 | Stage: menor instância Single-AZ, 20 GB de storage, sem backup. Prod: Multi-AZ, storage e retenção operacional. |
-| NAT Gateway + processamento | 33 | 245 | Stage: 1 gateway em us-east-1 ligado 730 h; referência US$ 0,045/h e US$ 0,045/GB. Prod: 3 gateways em sa-east-1. Egress pode ser adicional. |
-| ALB + LCU | 16 | 45 | Um balanceador por ambiente, pouco tráfego; LCU varia com conexões/bytes/regras. |
+| ECS/Fargate — API + worker | 160 | 320 | Stage: API (1 vCPU/2 GB) + worker (0,25 vCPU/0,5 GB), 176 h/mês; preços Fargate Linux/x86 em us-east-1. Prod: 2 tasks API + 1 worker; faixa contempla alguma escala. |
+| RDS PostgreSQL + storage/backups | 150 | 260 | Stage: menor instância Single-AZ, storage e sem backup. Prod: Multi-AZ, storage e retenção operacional. |
+| NAT Gateway + processamento | 66 | 245 | Stage: 1 gateway em us-east-1 ligado 730 h; referência US$ 0,045/h e US$ 0,045/GB. Prod: 3 gateways em sa-east-1. Egress pode ser adicional. |
+| ALB + LCU | 30 | 45 | Um balanceador por ambiente, pouco tráfego; LCU varia com conexões/bytes/regras. |
 | Redis/ElastiCache | 0 | 90 | Stage pode omitir se não precisar de estado compartilhado; produção inclui instância pequena para rate limit/JWKS. |
 | Jenkins CD | — | 120 compartilhado | Controller persistente e agents efêmeros de uso previsto. |
-| Logs, métricas, artifacts, S3/CDN, ECR, KMS/secrets | 13 | 90 | Retenção inicial moderada, assets e imagens pequenos; WAF externo não incluso. |
+| Logs, métricas, artifacts, S3/CDN, ECR, KMS/secrets | 119 | 90 | Retenção inicial moderada, assets e imagens pequenos; WAF externo não incluso. |
 
-Na composição fechada, três NAT Gateways de produção representam **US$ 245/mês**, incluindo processamento inicial previsto. Stage com um NAT em us-east-1 soma **US$ 32,85/mês** se mantido por 730 h. Cada GB processado pelo NAT tem tarifa regional; transferência inter-regional e internet podem somar custos. Avaliar VPC endpoints após medir serviços acessados.
+Na composição fechada, três NAT Gateways de produção representam **US$ 245/mês**, incluindo processamento inicial previsto. Stage com dois NATs em us-east-1 soma **US$ 66/mês** se mantido por 730 h. Cada GB processado pelo NAT tem tarifa regional; transferência inter-regional e internet podem somar custos. Avaliar VPC endpoints após medir serviços acessados.
 
-## Stage em horário comercial na Virginia
+## Stage/Pré-produção em horário comercial na Virginia
 
-O valor fechado do Stage é **US$ 88/mês**.
+O valor fechado do Stage/Pré-produção é **US$ 525/mês**, equivalente a 50% do custo de produção.
 
 | Item | Valor mensal |
 | --- | ---: |
-| ECS/Fargate API + worker, 176 h | US$ 11 |
-| RDS PostgreSQL menor Single-AZ | US$ 15 |
-| NAT Gateway em us-east-1 | US$ 33 |
-| ALB | US$ 16 |
-| Logs, storage e serviços auxiliares | US$ 13 |
+| ECS/Fargate: 2 tasks API + worker, 176 h | US$ 160 |
+| RDS PostgreSQL menor Single-AZ | US$ 150 |
+| 2 NAT Gateways em us-east-1 | US$ 66 |
+| ALB e LCUs | US$ 30 |
+| Logs, storage e serviços auxiliares | US$ 119 |
 | Redis | US$ 0 |
 | Backup do RDS | US$ 0 |
 
-O Stage não possui backup gerenciado nem retenção de snapshots neste cenário.
+O Stage não possui backup gerenciado nem retenção de snapshots neste cenário. A capacidade foi mantida próxima de pré-produção para permitir testes de integração, carga, observabilidade e comportamento operacional sem reduzir excessivamente os recursos.
 Ele deve usar dados sintéticos ou anonimizados. O NAT e o ALB permanecem
 provisionados durante o mês; por isso continuam cobrando por hora mesmo quando
 as tasks estão desligadas. O custo de tráfego acima do volume inicial pode
