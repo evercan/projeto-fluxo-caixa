@@ -60,6 +60,8 @@ ensaio autenticado de `/api/v1/daily-balances` descrito em
 - [Rastreabilidade dos critérios do desafio](docs/requirements/challenge-traceability.md)
 - [Arquitetura C4](docs/architecture/c4/README.md)
 - [Arquitetura de solução — C1 a C3, fluxos e apontamentos](docs/architecture/arquitetura-solucao.md)
+- [Proposta de arquitetura evolutiva e revisão de complexidade](docs/architecture/proposta-arquitetura-evolutiva.md)
+- [Feature de plataforma AWS evolutiva e entrega contínua](docs/features/aws-platform-evolution.md)
 - [Narrativa para apresentação — arquitetura de solução](docs/architecture/narrativa-apresentacao-arquitetura.md)
 - [Features funcionais](docs/features/README.md)
 - [Requisitos não funcionais](docs/requirements/non-functional.md)

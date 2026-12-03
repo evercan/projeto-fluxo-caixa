@@ -6,9 +6,8 @@ O diagrama apresenta pessoas, o sistema de fluxo de caixa e seus sistemas
 externos. O usuário interage pela SPA Angular implementada. O protocolo OIDC está
 definido; Keycloak 26.8.2 atende somente o ambiente local de desenvolvimento.
 O produto IdP de stage/prod continua pendente. API e frontend têm código e
-execução local em Compose. A implantação-alvo está definida como AWS EKS para
-produção, GCP GKE Standard para stage e EKS de plataforma em AWS; os recursos
-ainda não foram provisionados.
+execução local em Compose. A implantação-alvo usa AWS como única cloud, com
+ECS/Fargate e Jenkins para CD; os recursos ainda não foram provisionados.
 
 ```mermaid
 flowchart LR

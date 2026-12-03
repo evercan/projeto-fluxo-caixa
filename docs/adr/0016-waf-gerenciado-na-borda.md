@@ -1,10 +1,10 @@
 # ADR-0016: WAF gerenciado na borda das aplicações
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0019 (provedor e plataforma alvo)
 - **Data:** 2026-12-03
 - **Decisores:** Arquitetura
 - **Substitui:** Nenhum
-- **Substituído por:** Nenhum
+- **Substituído por:** ADR-0019 (plataforma AWS; WAF sujeito a revisão de risco)
 - **Áreas:** infraestrutura, segurança, operações
 
 ## Contexto

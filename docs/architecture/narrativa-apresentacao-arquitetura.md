@@ -5,8 +5,8 @@
 >
 > **Estado da solução:** documentação revisada em 2026-12-03. O código e a
 > execução local estão implementados; a escolha do provedor OIDC e a
-> implantação cloud ainda estão pendentes. O alvo está definido: AWS EKS para
-> produção, GCP GKE Standard para stage e EKS de plataforma em AWS; não é uma
+> implantação cloud ainda estão pendentes. O alvo atualizado usa AWS como cloud
+> única e ECS/Fargate como primeira implantação, com Jenkins no CD; não é uma
 > implantação ativa.
 
 ## Mensagem central
@@ -136,7 +136,7 @@ parcial.”
 com perda máxima de 5%. O alvo operacional é mais exigente: 30 minutos, p95 de
 até 500 ms, p99 de até 1 segundo e erro de serviço de até 1%. A disponibilidade
 alvo da API é 99,9% ao mês. Ainda precisamos executar o ensaio autenticado e
-medir banco, Redis, recursos Kubernetes e atraso do worker.”
+medir banco, Redis, recursos das tasks ECS e atraso do worker.”
 
 Integridade monetária, histórico auditável, isolamento de dados, idempotência e
 recuperação da projeção são critérios funcionais e de qualidade. As metas estão
@@ -147,12 +147,13 @@ definidas como decisões-alvo, ainda sem evidência de execução.
 
 ### 8. Implantação e custo
 
-“A execução reproduzível local usa Docker Compose. A arquitetura-alvo usa AWS
-São Paulo para produção e GCP São Paulo para stage, ambos em Kubernetes, com
-um EKS separado para Rancher e Jenkins. Isso padroniza a plataforma de execução
-entre os ambientes e permite ensaiar o mesmo artefato; adiciona custo de dois
-provedores e operação multi-cluster. Stage GCP não é DR de produção. A topologia
-está documentada, mas ainda não foi provisionada.”
+“A execução reproduzível local usa Docker Compose. A primeira implantação usa
+AWS como cloud única, monólito modular, PostgreSQL gerenciado e worker separado
+em ECS/Fargate; Jenkins faz CD. Depois escalamos horizontalmente e adicionamos
+serviços gerenciados conforme carga e SLO medidos. Só então consideramos
+Kubernetes/EKS, múltiplos clusters ou regiões AWS se requisitos reais
+justificarem o custo. Não adotamos multi-cloud. O alvo ainda não foi
+provisionado.”
 
 A faixa de custo mensal documentada é uma estimativa preliminar para um
 ambiente produtivo pequeno, não uma cotação. Dimensionamento e custo precisam
@@ -174,7 +175,7 @@ retenção, backup e ambientes adicionais.
 | API | REST versionada com OpenAPI e Problem Details | Contrato explícito para consumidores e erros; mudanças devem preservar compatibilidade ou versionar. | [OpenAPI](../api/openapi.yaml), [ADR-0005](../adr/0005-api-rest-versionada-com-openapi.md) |
 | Identidade | OIDC; SPA usa Authorization Code + PKCE | Delegação de autenticação e API como ponto de autorização; IdP e configuração de ambientes pendentes. | [ADR-0004](../adr/0004-autenticacao-oauth-oidc.md) |
 | Frontend | SPA Angular em origem única com proxy `/api/` | Separação entre UI e API com integração same-origin; configuração OIDC continua necessária por ambiente. | [ADR-0010](../adr/0010-spa-angular-e-proxy-same-origin.md) |
-| Implantação | Docker Compose local; AWS EKS prod, GCP GKE Standard stage, EKS plataforma | Alvo multi-cloud escolhido, ainda não provisionado; aumenta custo e exige operação multi-cluster. | [Compose](../../backend/compose.yaml), [alvo](target-deployment.md), [ADR-0017](../adr/0017-operacao-de-producao-aws.md) |
+| Implantação | Docker Compose local; AWS ECS/Fargate alvo; Jenkins CD | Alvo AWS único, ainda não provisionado; evolução por fases com Kubernetes condicional. | [Compose](../../backend/compose.yaml), [alvo](target-deployment.md), [ADR-0019](../adr/0019-aws-ecs-e-jenkins-cd.md) |
 
 ## Perguntas que a apresentação deve responder
 

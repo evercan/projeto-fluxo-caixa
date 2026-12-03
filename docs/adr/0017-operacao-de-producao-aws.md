@@ -1,10 +1,10 @@
 # ADR-0017: Baseline de operação de produção na AWS
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0019 (topologia cloud e plataforma)
 - **Data:** 2026-12-03
 - **Decisores:** Arquitetura
 - **Substitui:** Nenhum
-- **Substituído por:** Nenhum
+- **Substituído por:** ADR-0019 (topologia cloud e plataforma)
 - **Áreas:** infraestrutura, operações, segurança, continuidade
 
 ## Contexto
@@ -16,6 +16,12 @@ que o consolidado suporte 50 req/s com no máximo 5% de perda. A operação prec
 separar esses requisitos demonstráveis dos objetivos adicionais de produção.
 
 ## Decisão
+
+> **Estado atual:** a decisão de topologia desta ADR foi substituída pela
+> [ADR-0019](0019-aws-ecs-e-jenkins-cd.md): AWS é o único provedor e ECS/Fargate
+> é o padrão, com Jenkins no CD. Os objetivos de serviço abaixo permanecem
+> referências propostas somente onde não conflitarem com requisitos posteriores;
+> devem ser reconfirmados antes do go-live.
 
 Adotar AWS `sa-east-1` como produção em EKS e GCP `southamerica-east1` como
 stage em GKE Standard. Rancher gerencia os clusters de workload; Jenkins é o

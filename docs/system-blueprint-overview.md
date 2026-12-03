@@ -17,8 +17,10 @@ Redis para cache/rate limiting e um worker assíncrono para atualizar os saldos
 diários a partir de eventos persistidos em uma outbox. A execução local é
 conteinerizada com Docker Compose; API e SPA são servidas por containers Nginx
 separados. A SPA encaminha `/api/` ao backend por same-origin. Stage/prod ainda
-não foram provisionados. A arquitetura-alvo foi definida no ADR-0017: AWS EKS
-para produção, GCP GKE Standard para stage e EKS separado para plataforma.
+não foram provisionados. A topologia revisada na ADR-0019 usa AWS como cloud
+única, ECS/Fargate na primeira implantação e Jenkins para CD. Kubernetes,
+múltiplos clusters e regiões AWS são evolução condicional após medir carga/SLO;
+multi-cloud está fora do desenho.
 
 ### Usuários e sistemas integrados
 
@@ -84,7 +86,7 @@ ambos usam a mesma aplicação e a mesma fonte transacional.
 | OpenAPI | Documentado | Contrato versionado em `docs/api/openapi.yaml`. |
 | Frontend Angular | Implementado no repositório; IdP pendente | SPA Angular com build/runtime Nginx em container próprio e proxy `/api/` same-origin. A configuração OIDC ainda depende de valores válidos por ambiente. |
 | Observabilidade local | Stack Docker implementada; instrumentação da aplicação parcial | Prometheus, Grafana, OTel Collector, Tempo, Loki, Alloy, Alertmanager, Blackbox e exporters PostgreSQL/Redis em `observabilidade/`. |
-| Ambientes stage/prod | Arquitetura-alvo documentada; não provisionados | AWS EKS para produção, GCP GKE Standard para stage e EKS de plataforma; Jenkins, Rancher, SonarQube e ZAP ainda dependem de instalação/configuração. |
+| Ambientes stage/prod | Arquitetura-alvo documentada; não provisionados | AWS ECS/Fargate; Jenkins para CD. GitHub Actions CI existente; scans adicionais ainda pendentes. |
 
 ## Responsabilidades e governança
 
@@ -174,7 +176,7 @@ sequenceDiagram
 | Name / identifier | Type | Purpose | Env |
 | --- | --- | --- | --- |
 | `db` / `fluxo_caixa` | PostgreSQL 17 | Lançamentos, idempotência, outbox, consolidados e tabelas auxiliares Laravel | Dev local (Compose) |
-| Banco de stage | Cloud SQL for PostgreSQL regional | Persistência isolada de homologação | GCP `southamerica-east1`; alvo definido, não provisionado |
+| Banco de stage | RDS PostgreSQL (dimensionamento pendente) | Persistência isolada de homologação | AWS `sa-east-1`; alvo proposto, não provisionado |
 | Banco de produção | RDS PostgreSQL Multi-AZ | Fonte de dados produtiva | AWS `sa-east-1`; alvo definido, não provisionado |
 
 Configuração em `backend/config/database.php`; schema de negócio na migration
@@ -198,7 +200,7 @@ no banco. Não há broker externo configurado.
 | Name / identifier | Type | Purpose | Env |
 | --- | --- | --- | --- |
 | `redis` | Redis 7 | Cache JWKS e estado compartilhado de rate limiting | Dev local (Compose) |
-| Redis de stage | Memorystore for Redis | Cache e rate limiting entre réplicas | GCP `southamerica-east1`; alvo definido, não provisionado |
+| Redis de stage | ElastiCache Redis, se necessário | Cache e rate limiting entre réplicas | AWS `sa-east-1`; condicional, não provisionado |
 | Redis de produção | ElastiCache Redis | Cache e rate limiting entre réplicas | AWS `sa-east-1`; alvo definido, não provisionado |
 
 Redis não é fonte de verdade de lançamentos ou consolidados. Em produção, sua
@@ -226,21 +228,18 @@ processamento assíncrono atual é realizado pelo worker Laravel.
 
 ### CDN / Edge
 
-Não há CDN/WAF implantados no repositório. As variantes AWS e GCP usam Imperva
-Cloud WAF antes da CDN e da origem cloud; AWS mantém CloudFront e GCP mantém
-External Application Load Balancer com Cloud CDN para assets. A plataforma
-cloud de stage/prod está definida como arquitetura-alvo, mas WAF/CDN/origens
-ainda não foram provisionados. Nginx é apenas proxy HTTP no Compose local. Veja
+Não há CDN/WAF implantados no repositório. O alvo AWS pode usar CloudFront para
+assets e AWS WAF conforme ameaça, tráfego e custo; a escolha final ainda não foi
+provisionada. Nginx é apenas proxy HTTP no Compose local. Veja
 [arquitetura-alvo de implantação](architecture/target-deployment.md)
-e [ADR-0016](adr/0016-waf-gerenciado-na-borda.md).
+e [ADR-0019](adr/0019-aws-ecs-e-jenkins-cd.md).
 
 ### Service Identity
 
 Não há identidade de workload configurada no repositório. A API autentica
-usuários/clientes com tokens do IdP escolhido; o alvo usa IAM Roles for Service
-Accounts no EKS e Workload Identity no GKE para acesso cloud sem credenciais
-estáticas. Configuração e permissões ainda precisam ser provisionadas e
-revisadas.
+usuários/clientes com tokens do IdP escolhido; o alvo usa ECS Task Roles para
+acesso cloud sem credenciais estáticas. Configuração e permissões ainda precisam
+ser provisionadas e revisadas.
 
 ### Service Account
 
@@ -269,8 +268,8 @@ fornecido pela plataforma.
 | Name / identifier | Type | Purpose | Env |
 | --- | --- | --- | --- |
 | `app` | Container PHP-FPM 8.4 / Laravel 13 | API e comandos Artisan | Dev; mesma imagem prevista para stage/prod |
-| `web` | Container Nginx 1.30.8 | Proxy para PHP-FPM e exposição HTTP local | Dev; alvo prod ALB/EKS e stage Load Balancer/GKE, ainda não provisionado |
-| `frontend` | Container Angular compilado + Nginx 1.27 | Serve assets e encaminha `/api/` ao serviço `web` | Dev (`127.0.0.1:8080`); alvo stage GKE/prod S3+CloudFront, ainda não implantado |
+| `web` | Container Nginx 1.30.8 | Proxy para PHP-FPM e exposição HTTP local | Dev; alvo AWS ALB/ECS, ainda não provisionado |
+| `frontend` | Container Angular compilado + Nginx 1.27 | Serve assets e encaminha `/api/` ao serviço `web` | Dev (`127.0.0.1:8080`); alvo S3+CloudFront e API ECS, ainda não implantado |
 | `worker` | Container PHP CLI | Processamento da outbox | Dev; processo equivalente necessário em stage/prod |
 | Docker Compose | Orquestração local | Executar SPA, app, worker, Nginx, PostgreSQL e Redis | Dev local |
 
@@ -393,9 +392,9 @@ versão do evento `LedgerEntryRegistered`.
 
 - Nomear responsáveis de engenharia, produto, arquitetura e operação.
 - Escolher e configurar o provedor OIDC, redirect URIs, issuer, audience, JWKS e scopes para cada ambiente.
-- Provisionar EKS prod, GKE Standard stage e EKS de plataforma via IaC conforme ADR-0017.
-- Configurar TLS, IAM/workload identity e Imperva; contrato, origem protegida e regras ainda precisam de validação.
+- Provisionar AWS ECS/Fargate para stage e produção via IaC conforme ADR-0019; manter Kubernetes/múltiplas regiões como evolução condicionada a SLO/carga comprovados.
+- Configurar TLS, ECS Task Roles e proteção de origem; escolher AWS WAF se ameaça/custo justificarem.
 - Instrumentar tracing OTLP da API/worker e configurar destino externo dos alertas definidos.
 - Comprovar SLOs e carga autenticada no endpoint de consolidados conforme `requirements/non-functional.md`.
 - Executar restore/failover, registrar RPO/RTO e confirmar cobertura de on-call.
-- Implementar Jenkins stage→prod com SonarQube SAST e OWASP ZAP DAST; registrar aprovadores.
+- Manter GitHub Actions como CI (testes, build, coverage e Pint já configurados); completar lint OpenAPI e auditoria de dependências. Implementar Jenkins CD stage→prod com SBOM/scan de imagem, DAST e aprovação; gates pendentes não estão ativos até configurados.
