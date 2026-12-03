@@ -28,8 +28,7 @@ de serem considerados metas de produção.
 ## Desempenho e capacidade
 
 - **NFR-PERF-01 — Pico do consolidado:** suportar 50 requisições por segundo no
-  serviço de consolidado por 30 minutos, com p95 ≤ 500 ms e p99 ≤ 1 s em stage
-  dimensionado como produção. Metas iniciais conforme
+  serviço de consolidado por 30 minutos, com p95 ≤ 500 ms e p99 ≤ 1 s em ambiente representativo em `sa-east-1`, dimensionado como produção. Stage funcional padrão fica em `us-east-1`; ele não comprova latência brasileira. Metas iniciais conforme
   [ADR-0017](../adr/0017-operacao-de-producao-aws.md); comprovar por ensaio.
 - **NFR-PERF-02 — Perda máxima:** objetivo operacional de erro de serviço ≤ 1%
   no perfil de pico, abaixo do teto de 5% do enunciado. Contar 5xx, timeout e
@@ -114,7 +113,7 @@ de serem considerados metas de produção.
 
 - Medir disponibilidade e validar o SLO mensal de 99,9% e as janelas de
   manutenção definidos no ADR-0017.
-- Executar ensaio de 50 req/s por 30 min e demonstrar erro abaixo de 1%
+- Executar ensaio de 50 req/s por 30 min em setup representativo em `sa-east-1` e demonstrar erro abaixo de 1%
   (teto do enunciado: 5%), com p95/p99 dentro das metas.
 - Demonstrar RPO/RTO e restauração por exercícios; aprovar retenção financeira
   e de auditoria.
