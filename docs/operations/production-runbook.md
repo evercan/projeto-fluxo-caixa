@@ -10,10 +10,10 @@ provisionados. O go-live depende dos gates no final deste documento.
   distintas; worker é um ECS Service separado, inicialmente 1 task e escala
   guiada por idade/backlog. Validar sizing e custo no ensaio antes de ajustar.
   EKS não é requisito; uma adoção futura exige ADR e justificativa operacional.
-- **Jenkins:** controller persistente em compute AWS isolado, acesso privado por
-  SSO/MFA; agents efêmeros em ECS/Fargate ou compute isolado. Pipeline
+- **GitHub Actions:** runners hospedados em compute AWS isolado, acesso privado por
+  SSO/MFA; runners efêmeros em ECS/Fargate ou compute isolado. Pipeline
   versionado, IAM de curta duração e aprovação humana para promoção à produção.
-  GitHub Actions é CI obrigatório; Jenkins é autoridade de CD.
+  GitHub Actions é CI obrigatório; GitHub Actions é autoridade de CD.
 - **SAST (pendente):** SonarQube Community Build é uma opção, não serviço
   implantado nem parte do CI atual. Se aprovado, hospedar em compute AWS
   isolado e integrar como gate de código; o
@@ -26,18 +26,18 @@ provisionados. O go-live depende dos gates no final deste documento.
   do GitHub Actions. Se
   análise contínua de branches além da `main` virar requisito, cotar edição que
   a suporte.
-- **DAST:** OWASP ZAP em container efêmero do Jenkins contra ECS stage. Baseline
+- **DAST:** OWASP ZAP em container efêmero do GitHub Actions contra ECS stage. Baseline
   passivo em cada deploy; API Scan ativa com OpenAPI e contexto autenticado
   antes de promover e semanalmente. Usar conta/dados descartáveis e limitar a
   origem a stage. Achados Critical/High bloqueiam release; exceção precisa de
   justificativa, responsável e prazo. Não executar varredura ativa em produção.
 - **Configuração de pipeline:** se SonarQube for aprovado, instalar o plugin
-  Scanner no Jenkins, cadastrar o servidor como `sonarqube` e guardar token em
+  Scanner no GitHub Actions, cadastrar o servidor como `sonarqube` e guardar token em
   credencial; configurar Quality Gate webhook. Priorizar lint OpenAPI e
   auditoria de dependências no workflow CI versionado.
   Fixar a imagem ZAP por versão/digest. O pipeline recebe URL de stage, OpenAPI
   e contexto de autenticação por configuração/credencial, publica os relatórios
-  e falha acima do limite. Jenkinsfile, credenciais, endpoint stage e contexto
+  e falha acima do limite. workflow de GitHub Actions, credenciais, endpoint stage e contexto
   ZAP ainda precisam ser configurados; estes gates são o padrão aprovado, não
   uma integração já ativa.
 - **Recuperação:** Região de DR aprovada, distinta do Stage em `us-east-1`, fora do caminho normal, com PostgreSQL
@@ -64,14 +64,14 @@ orçamento antes da metade do mês ou 80% em qualquer momento.
    testes Angular com coverage e build, Laravel Pint PSR-12, PHPUnit unitário,
    feature e integração em PostgreSQL com coverage. Branch protection exige
    checks verdes e revisão. O workflow está em `.github/workflows/ci.yml`.
-2. Jenkins CD executa build de imagem em agent efêmero, gera SBOM, verifica
+2. GitHub Actions executa CD build de imagem em agent efêmero, gera SBOM, verifica
    vulnerabilidades, assina a imagem e publica no registry com tag e digest
    imutáveis. Nunca implantar `latest`.
-3. Jenkins implanta o digest em ECS stage; executa smoke tests de
+3. GitHub Actions implanta o digest em ECS stage; executa smoke tests de
    health, OIDC, lançamento, replay idempotente e consolidado.
 4. OWASP ZAP executa baseline passivo e API Scan ativa autenticada em stage;
    publicar relatório e bloquear Critical/High sem exceção aprovada.
-5. Após aprovação, Jenkins promove o mesmo digest para ECS prod. Não
+5. Após aprovação, GitHub Actions promove o mesmo digest para ECS prod. Não
    reconstruir a imagem para produção. Registrar commit, digest, migration,
    operador, aprovador e plano de rollback.
 6. Rodar migration como tarefa ECS única controlada pelo pipeline. Aplicar expansão/contração de
@@ -96,7 +96,7 @@ conexões PostgreSQL antes de aumentar réplicas.
   equivalente quando comprovar NFRs.
 - Configurar autoscaling de API por CPU/memória/concorrência e worker por idade
   da outbox; limitar concorrência em função do pool de conexões PostgreSQL.
-- Jenkins agents não compartilham permissões de runtime; executam jobs
+- GitHub Actions runners não compartilham permissões de runtime; executam jobs
   efêmeros e escalam sob demanda. Não executar builds com credenciais de deploy
   em PR não confiável.
 - Aumentar tasks somente com evidência de saturação ou p95 fora da meta;
@@ -110,7 +110,7 @@ conexões PostgreSQL antes de aumentar réplicas.
   ambiente isolado; failover regional semestral. Retenção legal aprovada
   prevalece sobre esta janela padrão.
 - Guardar IaC, task definitions, políticas e imagem assinada em repositórios/
-  registries replicados. Fazer backup de Jenkins home, configuração JCasC,
+  registries replicados. Fazer backup de GitHub Actions home, configuração JCasC,
   plugins fixados e credenciais referenciadas; testar restauração trimestral.
   Se SonarQube self-managed for aprovado, fazer backup do banco e da
   configuração; restaurar trimestralmente
@@ -129,7 +129,7 @@ conexões PostgreSQL antes de aumentar réplicas.
 Alertar para disponibilidade, 5xx/timeouts, p95/p99, login OIDC, tasks não
 prontas/pending, restarts, saturação e capacidade ECS/Fargate, ALB,
 PostgreSQL, Redis, idade/backlog/dead-letter da outbox, replica lag, falha de
-backup, expiração de TLS/domínio, bloqueios/falhas de origem WAF e Jenkins.
+backup, expiração de TLS/domínio, bloqueios/falhas de origem WAF e GitHub Actions.
 Alertas SEV-1/2 chegam a PagerDuty ou equivalente e telefone/on-call;
 alerta só em dashboard não conta como notificação.
 
@@ -166,19 +166,19 @@ alerta só em dashboard não conta como notificação.
 - SSO corporativo, MFA, roles pessoais IAM/RBAC, menor privilégio e revisão
   trimestral. Acesso de emergência é temporário e auditado.
 - Workloads usam ECS task roles; sem
-  credenciais estáticas em imagens, Helm values ou Jenkinsfile.
-- Jenkins deploya com roles IAM separados por ambiente e menor privilégio;
+  credenciais estáticas em imagens, Helm values ou workflow de GitHub Actions.
+- GitHub Actions deploya com roles IAM separados por ambiente e menor privilégio;
   bloquear execução de PR não confiável com secrets de deploy.
 - Logs retidos 30 dias, sem token, Authorization, payload financeiro ou ID de
   conta; métricas sem labels de alta cardinalidade.
-- Aplicar patch de imagens base, task definitions e agentes Jenkins em janela
+- Aplicar patch de imagens base, task definitions e agentes GitHub Actions em janela
   comunicada; validar em stage e manter rollback do digest anterior.
 
 ## Gates para go-live
 
 - ECS/Fargate stage e produção provisionados via IaC com serviços, IAM, redes,
   autoscaling, health checks e orçamento aprovados.
-- Jenkins Pipeline e agents efêmeros operacionais; GitHub Actions CI verde;
+- GitHub Actions Pipeline e runners efêmeros operacionais; GitHub Actions CI verde;
   digest assinado,
   promoção stage→prod, aprovação, migration e rollback demonstrados.
 - OIDC produção, WAF se aprovado, DNS/TLS, origem protegida, alertas externos, on-call,
