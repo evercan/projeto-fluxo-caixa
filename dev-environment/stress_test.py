@@ -99,6 +99,9 @@ def run_stage(
     latencies = [latency for _, latency in results]
     failures = sum(status is None or not 200 <= status < 300 for status, _ in results)
     error_rate = failures / len(results) if results else 1.0
+    service_failures = sum(status is None or status >= 500 for status, _ in results)
+    service_error_rate = service_failures / len(results) if results else 1.0
+    successful_responses = sum(status is not None and 200 <= status < 300 for status, _ in results)
     status_counts: dict[str, int] = {}
     for status, _ in results:
         label = str(status) if status is not None else "network-error"
@@ -113,6 +116,9 @@ def run_stage(
         "completed_requests_per_second": round(len(results) / elapsed, 3) if elapsed else 0.0,
         "failed_requests": failures,
         "error_rate": round(error_rate, 6),
+        "service_failures": service_failures,
+        "service_error_rate": round(service_error_rate, 6),
+        "successful_2xx_responses": successful_responses,
         "status_counts": status_counts,
         "latency_ms": {
             "p50": round(percentile(latencies, 0.50) * 1000, 3),
@@ -139,6 +145,12 @@ def main() -> int:
     parser.add_argument("url", help="HTTP endpoint on localhost/loopback only")
     parser.add_argument("--rates", default="10,25,50", help="Comma-separated request rates; default: 10,25,50")
     parser.add_argument("--duration", type=int, default=10, help="Seconds per rate; default: 10")
+    parser.add_argument(
+        "--profile",
+        choices=("custom", "nfr-perf-01"),
+        default="custom",
+        help="nfr-perf-01 runs 50 req/s for 30 minutes and checks project SLOs.",
+    )
     parser.add_argument("--timeout", type=float, default=5.0, help="Request timeout in seconds; default: 5")
     parser.add_argument(
         "--token-env",
@@ -153,24 +165,44 @@ def main() -> int:
     args = parser.parse_args()
 
     validate_loopback_url(args.url)
+    if args.profile == "nfr-perf-01":
+        args.rates, args.duration = "50", 1800
     rates = [int(rate) for rate in args.rates.split(",")]
     if not rates or any(rate < 1 or rate > 50 for rate in rates):
         parser.error("Rates must be between 1 and 50 requests per second.")
-    if args.duration < 1 or args.duration > 60:
-        parser.error("Duration must be between 1 and 60 seconds per rate.")
+    if args.duration < 1 or args.duration > 1800:
+        parser.error("Duration must be between 1 and 1800 seconds per rate.")
 
     print(f"Endpoint: {redact_url(args.url)}")
     print(f"Profile: {', '.join(map(str, rates))} req/s; {args.duration}s per stage; max 50 req/s")
     bearer_token = os.environ.get(args.token_env)
     print(f"Authentication: {'Bearer token configured' if bearer_token else 'none'}")
-    print("Pass criterion: HTTP 2xx error rate <= 5% (latency target not specified).")
+    if args.profile == "nfr-perf-01":
+        print("Expected: 50 req/s x 1800s; service errors <= 1%; p95 <= 500ms; p99 <= 1000ms; responses 2xx.")
+    else:
+        print("Pass criterion: HTTP 2xx error rate <= 5% (latency target not specified).")
     stages = []
     for rate in rates:
         stage = run_stage(args.url, rate, args.duration, args.timeout, bearer_token)
         stages.append(stage)
         if not stage["passed_error_rate_limit"]:
             break
-    passed = len(stages) == len(rates) and all(stage["passed_error_rate_limit"] for stage in stages)
+    if args.profile == "nfr-perf-01":
+        for stage in stages:
+            stage["passed_service_error_slo"] = stage["service_error_rate"] <= 0.01
+            stage["passed_p95_slo"] = stage["latency_ms"]["p95"] <= 500
+            stage["passed_p99_slo"] = stage["latency_ms"]["p99"] <= 1000
+            stage["passed_2xx_check"] = stage["successful_2xx_responses"] == stage["completed_requests"]
+        passed = len(stages) == 1 and all(
+            stage["passed_service_error_slo"]
+            and stage["passed_p95_slo"]
+            and stage["passed_p99_slo"]
+            and stage["passed_2xx_check"]
+            and stage["completed_requests"] == stage["planned_requests"]
+            for stage in stages
+        )
+    else:
+        passed = len(stages) == len(rates) and all(stage["passed_error_rate_limit"] for stage in stages)
     if args.output:
         report = {
             "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -178,6 +210,15 @@ def main() -> int:
             "authentication_configured": bool(bearer_token),
             "timeout_seconds": args.timeout,
             "error_rate_limit": 0.05,
+            "profile": args.profile,
+            "expected_criteria": {
+                "offered_requests_per_second": 50,
+                "duration_seconds": 1800,
+                "service_error_rate_max": 0.01,
+                "latency_p95_ms_max": 500,
+                "latency_p99_ms_max": 1000,
+                "http_status_required": "2xx",
+            } if args.profile == "nfr-perf-01" else {"http_2xx_error_rate_max": 0.05},
             "result": "PASS" if passed else "FAIL",
             "stages": stages,
         }

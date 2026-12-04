@@ -102,14 +102,30 @@ python3 dev-environment/stress_test.py \
 unset STRESS_TEST_BEARER_TOKEN
 ```
 
-Esse perfil executa até 60 segundos por etapa (3 minutos no total) e permite
-no máximo 5% de respostas não-2xx/falhas de rede. O script não cria lançamentos
-nem mede carga de escrita. Registre também recursos da máquina, backlog/idade
-da outbox e latências do Prometheus/Grafana durante o ensaio. O JSON registra
-taxa oferecida/concluída, códigos, falhas e p50/p95/p99; não inclui o token.
-Use volume de consolidados representativo e anexe as métricas de recursos e
-backlog ao relatório antes de considerar o requisito comprovado. O token não é
-impresso pelo script; não o coloque na linha de comando ou em logs.
+O perfil reproduzível do requisito NFR-PERF-01 aplica 50 req/s por 30 minutos
+e valida: todas as respostas 2xx, erro de serviço ≤ 1% (5xx, timeout e erro de
+rede), p95 ≤ 500 ms e p99 ≤ 1 s. Ele para com código diferente de zero quando
+algum critério falha. O relatório registra o critério esperado e o resultado
+de cada etapa:
+
+```sh
+export STRESS_TEST_BEARER_TOKEN='TOKEN_LOCAL'
+python3 dev-environment/stress_test.py \
+  'http://127.0.0.1:8000/api/v1/daily-balances?from=2026-12-01&to=2026-12-02' \
+  --profile nfr-perf-01 \
+  --output artifacts/daily-balances-nfr-perf-01.json
+unset STRESS_TEST_BEARER_TOKEN
+```
+
+O teste é somente leitura e não mede carga de escrita. Use uma conta de teste
+com volume de consolidados representativo. Para que a evidência seja completa,
+registre no mesmo intervalo e anexe ao JSON: ambiente/região e sizing; CPU e
+memória da API/worker; CPU, memória, conexões e consultas lentas do PostgreSQL;
+backlog e idade máxima da outbox; e métricas de requisições/latência do
+Prometheus/Grafana. Um teste local ou em `us-east-1` ajuda a detectar regressões,
+mas não comprova a meta de latência brasileira: a comprovação de produção exige
+setup representativo em `sa-east-1`. O token não é impresso nem incluído no
+relatório; não o coloque na linha de comando ou em logs.
 
 ## Parar e reiniciar
 
