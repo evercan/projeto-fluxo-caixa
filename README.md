@@ -49,6 +49,7 @@ O README principal funciona como índice. Os detalhes ficam nos documentos espec
 
 - [Arquitetura C4](docs/architecture/c4/README.md): diagramas de contexto, contêineres e componentes. [Baixar arquivo Draw.io](docs/architecture/c4/fluxo-caixa-c4.drawio).
 - [Arquitetura de solução](docs/architecture/arquitetura-solucao.md): decisões, fluxos, integrações e requisitos técnicos.
+- [Evidências de validação e embasamento da arquitetura](docs/architecture/evidencias-validacao-arquitetura.md): decisões relacionadas a ADRs, resultados executados e validações pendentes.
 - [Proposta evolutiva e revisão de complexidade](docs/architecture/proposta-arquitetura-evolutiva.md): análise de overengineering, evolução por fases e critérios para adicionar complexidade.
 - [Blueprint da solução](docs/system-blueprint-overview.md): visão de capacidades, domínios, responsabilidades e limites do sistema.
 - [Features funcionais](docs/features/README.md): catálogo das capacidades de negócio e seus critérios de aceite.

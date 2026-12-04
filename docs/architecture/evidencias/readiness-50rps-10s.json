@@ -1,0 +1,36 @@
+{
+  "authentication_configured": false,
+  "endpoint": "http://127.0.0.1:8000/api/v1/health/ready",
+  "error_rate_limit": 0.05,
+  "expected_criteria": {
+    "http_2xx_error_rate_max": 0.05
+  },
+  "generated_at": "2026-12-04T03:04:39.219674+00:00",
+  "profile": "custom",
+  "result": "PASS",
+  "stages": [
+    {
+      "completed_requests": 500,
+      "completed_requests_per_second": 50.017,
+      "duration_seconds": 10,
+      "elapsed_seconds": 9.997,
+      "error_rate": 0.0,
+      "failed_requests": 0,
+      "latency_ms": {
+        "p50": 15.427,
+        "p95": 21.024,
+        "p99": 24.13
+      },
+      "offered_requests_per_second": 50,
+      "passed_error_rate_limit": true,
+      "planned_requests": 500,
+      "service_error_rate": 0.0,
+      "service_failures": 0,
+      "status_counts": {
+        "200": 500
+      },
+      "successful_2xx_responses": 500
+    }
+  ],
+  "timeout_seconds": 5.0
+}
