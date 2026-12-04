@@ -47,7 +47,7 @@ substitui o ensaio autenticado de 50 req/s definido nos
 
 O README principal funciona como índice. Os detalhes ficam nos documentos especializados:
 
-- [Arquitetura C4](docs/architecture/c4/README.md): diagramas de contexto, contêineres e componentes.
+- [Arquitetura C4](docs/architecture/c4/README.md): diagramas de contexto, contêineres e componentes. [Baixar arquivo Draw.io](docs/architecture/c4/fluxo-caixa-c4.drawio).
 - [Arquitetura de solução](docs/architecture/arquitetura-solucao.md): decisões, fluxos, integrações e requisitos técnicos.
 - [Proposta evolutiva e revisão de complexidade](docs/architecture/proposta-arquitetura-evolutiva.md): análise de overengineering, evolução por fases e critérios para adicionar complexidade.
 - [Blueprint da solução](docs/system-blueprint-overview.md): visão de capacidades, domínios, responsabilidades e limites do sistema.
