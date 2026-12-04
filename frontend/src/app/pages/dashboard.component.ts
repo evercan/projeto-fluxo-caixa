@@ -19,9 +19,9 @@ import { DailyBalance, EntryType, LedgerEntry } from '../ledger/ledger.models';
         <div class="workspace"><div class="workspace-icon">F</div><div class="workspace-copy"><strong>Conta principal</strong><small>Fluxo de caixa</small></div><span class="chevron">⌄</span></div>
         <div class="nav-label">MENU PRINCIPAL</div>
         <nav aria-label="Navegação principal">
-          <a class="nav-item active" href="#visao-geral"><span class="nav-icon">▦</span>Visão geral</a>
-          <a class="nav-item" href="#lancamentos"><span class="nav-icon">⇄</span>Lançamentos</a>
-          <a class="nav-item" href="#consolidado"><span class="nav-icon">▤</span>Consolidado diário</a>
+          <button class="nav-item" [class.active]="activeMenu() === 'overview'" [attr.aria-current]="activeMenu() === 'overview' ? 'page' : null" type="button" (click)="selectMenu('overview')"><span class="nav-icon">▦</span>Visão geral</button>
+          <button class="nav-item" [class.active]="activeMenu() === 'entries'" [attr.aria-current]="activeMenu() === 'entries' ? 'page' : null" type="button" (click)="selectMenu('entries')"><span class="nav-icon">⇄</span>Lançamentos</button>
+          <button class="nav-item" [class.active]="activeMenu() === 'balances'" [attr.aria-current]="activeMenu() === 'balances' ? 'page' : null" type="button" (click)="selectMenu('balances')"><span class="nav-icon">▤</span>Consolidado diário</button>
         </nav>
         <div class="sidebar-bottom"><div class="help-card"><span class="help-icon">?</span><strong>Precisa de ajuda?</strong><p>Estamos aqui para ajudar você.</p><button type="button">Acessar suporte <span>↗</span></button></div><button class="profile" type="button" (click)="signIn()"><span class="avatar">FC</span><span class="profile-info"><strong>Minha conta</strong><small>{{ authenticated() ? 'Conta conectada' : 'Entrar na conta' }}</small></span><span class="profile-menu">···</span></button></div>
       </aside>
@@ -36,24 +36,24 @@ import { DailyBalance, EntryType, LedgerEntry } from '../ledger/ledger.models';
           @if (notice()) { <div class="notice" role="status"><span class="notice-check">✓</span><div><strong>Lançamento registrado com sucesso</strong><small>O saldo consolidado pode levar alguns instantes para refletir essa movimentação.</small></div><button type="button" aria-label="Fechar aviso" (click)="notice.set('')">×</button></div> }
           @if (error()) { <div class="error-banner" role="alert"><span>!</span>{{ error() }}<button type="button" (click)="loadData()">Tentar novamente</button></div> }
 
-          <section class="summary-grid" aria-label="Resumo financeiro">
+          @if (activeMenu() === 'overview') { <section class="summary-grid" aria-label="Resumo financeiro">
             <article class="summary-card balance-card"><div class="card-heading"><span>Saldo do período</span><span class="card-symbol">↗</span></div><div class="big-amount">{{ balanceTotal() }}</div><div class="card-foot"><span class="status-dot"></span>{{ balanceStatus() }} <span class="updated">{{ updatedAt() }}</span></div></article>
             <article class="summary-card"><div class="card-heading"><span>Entradas</span><span class="metric-icon green">↓</span></div><div class="metric-value">{{ credits() }}</div><div class="metric-sub"><span>no período selecionado</span></div></article>
             <article class="summary-card"><div class="card-heading"><span>Saídas</span><span class="metric-icon red">↑</span></div><div class="metric-value">{{ debits() }}</div><div class="metric-sub"><span>no período selecionado</span></div></article>
             <article class="summary-card"><div class="card-heading"><span>Lançamentos</span><span class="metric-icon purple">⇄</span></div><div class="metric-value">{{ entryCount() }}<small> lançamentos</small></div><div class="metric-sub"><span>no período selecionado</span></div><div class="entry-progress"><span></span></div><div class="progress-legend"><span><i class="legend-green"></i>{{ entryCredits() }} entradas</span><span><i class="legend-red"></i>{{ entryDebits() }} saídas</span></div></article>
-          </section>
+          </section> }
 
-          <section class="middle-grid">
+          @if (activeMenu() !== 'entries') { <section class="middle-grid">
           <article class="panel chart-panel" id="consolidado"><div class="panel-header"><div><h2>Consolidado diário</h2><p>Entradas, saídas e saldo líquido por data</p></div><label class="select-wrap"><span class="sr-only">Período do consolidado</span><select aria-label="Selecionar período" (change)="changePeriod($event)"><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option></select><span>⌄</span></label></div><div class="chart-legend"><span><i class="legend-green"></i>Entradas</span><span><i class="legend-red"></i>Saídas</span></div>@if (balances().length === 0) { <div class="chart-empty">Os dados do consolidado diário aparecerão aqui após a primeira atualização.</div> } @else { <div class="balance-list">@for (balance of balances().slice(0, 7); track balance.business_date) {<div class="balance-row"><time>{{ businessDateLabel(balance.business_date) }}</time><span class="balance-track"><i class="bar-credit" [style.width.%]="barWidth(balance.credits)"></i><i class="bar-debit" [style.width.%]="barWidth(balance.debits)"></i></span><strong>{{ formatMoney(balance.net_balance) }}</strong><small [class.pending-text]="balance.status === 'pending'">{{ balance.status === 'pending' ? 'Pendente' : 'Atualizado' }}</small></div>}</div> }</article>
             <article class="panel breakdown-panel"><div class="panel-header"><div><h2>Resumo do período</h2><p>Visão geral das movimentações</p></div><span class="period-tag">{{ periodDays() === 7 ? 'Últimos 7 dias' : 'Últimos 30 dias' }}</span></div><div class="chart-empty summary-empty">Valores recebidos da API para o período selecionado.</div><div class="breakdown-list"><div><span><i class="legend-green"></i>Entradas</span><strong>{{ credits() }}</strong></div><div><span><i class="legend-red"></i>Saídas</span><strong>{{ debits() }}</strong></div><div class="breakdown-total"><span>Saldo líquido</span><strong>{{ balanceTotal() }}</strong></div></div></article>
-          </section>
+          </section> }
 
-          <section class="panel transactions-panel" id="lancamentos"><div class="transactions-heading"><div><h2>Lançamentos recentes</h2><p>Acompanhe as últimas movimentações da sua conta</p></div><div class="transaction-actions"><label class="search-box"><span>⌕</span><input aria-label="Buscar lançamento" placeholder="Buscar lançamento..." (input)="search($event)"></label><label class="filter-wrap"><span aria-hidden="true">☷</span><select class="filter-select" aria-label="Filtrar lançamentos por tipo" (change)="filterType($event)"><option value="">Todos os tipos</option><option value="credit">Entradas</option><option value="debit">Saídas</option></select></label><button class="link-button" type="button" (click)="page.set(page() + 1); loadData()">Ver todos <span>→</span></button></div></div>
+          @if (activeMenu() !== 'balances') { <section class="panel transactions-panel" id="lancamentos"><div class="transactions-heading"><div><h2>Lançamentos recentes</h2><p>Acompanhe as últimas movimentações da sua conta</p></div><div class="transaction-actions"><label class="search-box"><span>⌕</span><input aria-label="Buscar lançamento" placeholder="Buscar lançamento..." (input)="search($event)"></label><label class="filter-wrap"><span aria-hidden="true">☷</span><select class="filter-select" aria-label="Filtrar lançamentos por tipo" (change)="filterType($event)"><option value="">Todos os tipos</option><option value="credit">Entradas</option><option value="debit">Saídas</option></select></label><button class="link-button" type="button" (click)="page.set(page() + 1); loadData()">Ver todos <span>→</span></button></div></div>
             @if (loading()) { <div class="table-state" role="status">Carregando lançamentos…</div> }
             @else if (filteredEntries().length === 0) { <div class="empty-state"><span>⇄</span><strong>Nenhum lançamento por aqui</strong><p>Quando houver movimentações, elas aparecerão nesta lista.</p></div> }
             @else { <div class="table-scroll"><table><thead><tr><th>DESCRIÇÃO</th><th>DATA</th><th>TIPO</th><th>STATUS</th><th class="amount-col">VALOR</th><th aria-label="Ações"></th></tr></thead><tbody>@for (entry of filteredEntries(); track entry.id) {<tr><td><span class="transaction-icon" [ngClass]="entry.type">{{ entry.type === 'credit' ? '↓' : '↑' }}</span><span class="description-cell"><strong>{{ entry.description }}</strong><small>{{ entry.type === 'credit' ? 'Crédito' : 'Débito' }} · {{ entry.id.slice(0, 8) }}</small></span></td><td>{{ businessDateLabel(entry.business_date) }}</td><td><span class="category-tag">{{ entry.type === 'credit' ? 'Crédito' : 'Débito' }}</span></td><td><span class="entry-status"><i></i>Confirmado</span></td><td class="amount-col" [class.amount-credit]="entry.type === 'credit'" [class.amount-debit]="entry.type === 'debit'">{{ entry.type === 'credit' ? '+' : '−' }}{{ entry.amount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td><td><button class="row-menu" type="button" aria-label="Mais opções">···</button></td></tr>}</tbody></table></div> }
             <div class="table-footer"><span>Exibindo {{ filteredEntries().length }} de {{ totalEntries() }} lançamentos</span><div><button type="button" [disabled]="page() <= 1" (click)="page.set(page() - 1); loadData()" aria-label="Página anterior">‹</button><span class="page-number">{{ page() }}</span><button type="button" (click)="page.set(page() + 1); loadData()" aria-label="Próxima página">›</button></div></div>
-          </section>
+          </section> }
           <footer class="footer-note"><span>© 2026 Fluxo. Feito para simplificar sua gestão.</span><span>Seus dados financeiros são protegidos <span class="lock">♢</span></span></footer>
         </div>
       </main>
@@ -63,6 +63,7 @@ import { DailyBalance, EntryType, LedgerEntry } from '../ledger/ledger.models';
   `
 })
 export class DashboardComponent implements OnInit {
+  readonly activeMenu = signal<'overview' | 'entries' | 'balances'>('overview');
   private readonly ledger = inject(LedgerUseCases);
   private readonly auth = inject(OidcSecurityService);
   private readonly fb = inject(FormBuilder);
@@ -114,6 +115,7 @@ export class DashboardComponent implements OnInit {
   closeForm(): void { if (!this.saving()) this.formOpen.set(false); }
   signIn(): void { this.auth.authorize(); }
   search(event: Event): void { this.query.set((event.target as HTMLInputElement).value); }
+  selectMenu(menu: 'overview' | 'entries' | 'balances'): void { this.activeMenu.set(menu); }
   filterType(event: Event): void { const value = (event.target as HTMLSelectElement).value; this.entryType.set(value === 'credit' || value === 'debit' ? value : undefined); this.page.set(1); this.loadData(); }
   changePeriod(event: Event): void { this.periodDays.set(Number((event.target as HTMLSelectElement).value)); this.page.set(1); this.loadData(); }
 
