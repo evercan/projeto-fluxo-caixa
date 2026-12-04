@@ -59,6 +59,45 @@ def send_request(url: str, timeout: float, bearer_token: str | None) -> tuple[in
     return status, time.perf_counter() - started_at
 
 
+class RefreshingBearerToken:
+    """Refresh an OIDC access token before expiry without exposing credentials."""
+
+    def __init__(self, token_url: str, client_id: str, refresh_token: str) -> None:
+        self.token_url = token_url
+        self.client_id = client_id
+        self.refresh_token = refresh_token
+        self.access_token: str | None = None
+        self.expires_at = 0.0
+        self.lock = threading.Lock()
+
+    def get_access_token(self) -> str:
+        with self.lock:
+            if self.access_token and time.monotonic() < self.expires_at - 30:
+                return self.access_token
+
+            body = urlencode({
+                "grant_type": "refresh_token",
+                "client_id": self.client_id,
+                "refresh_token": self.refresh_token,
+            }).encode("utf-8")
+            request = urllib.request.Request(
+                self.token_url,
+                data=body,
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+                method="POST",
+            )
+            with urllib.request.urlopen(request, timeout=5) as response:
+                token_response = json.loads(response.read())
+
+            access_token = token_response.get("access_token")
+            if not access_token:
+                raise ValueError("OIDC refresh response did not include an access token.")
+            self.access_token = access_token
+            self.refresh_token = token_response.get("refresh_token", self.refresh_token)
+            self.expires_at = time.monotonic() + float(token_response.get("expires_in", 300))
+            return self.access_token
+
+
 def percentile(values: list[float], percentile_value: float) -> float:
     if not values:
         return 0.0
@@ -73,6 +112,7 @@ def run_stage(
     duration: int,
     timeout: float,
     bearer_token: str | None,
+    refreshing_token: RefreshingBearerToken | None = None,
 ) -> dict[str, object]:
     planned_requests = requests_per_second * duration
     results: list[tuple[int | None, float]] = []
@@ -80,7 +120,12 @@ def run_stage(
     started_at = time.perf_counter()
 
     def record_result() -> None:
-        result = send_request(url, timeout, bearer_token)
+        started_at = time.perf_counter()
+        try:
+            current_token = refreshing_token.get_access_token() if refreshing_token else bearer_token
+            result = send_request(url, timeout, current_token)
+        except Exception:
+            result = (None, time.perf_counter() - started_at)
         with results_lock:
             results.append(result)
 
@@ -176,14 +221,27 @@ def main() -> int:
     print(f"Endpoint: {redact_url(args.url)}")
     print(f"Profile: {', '.join(map(str, rates))} req/s; {args.duration}s per stage; max 50 req/s")
     bearer_token = os.environ.get(args.token_env)
-    print(f"Authentication: {'Bearer token configured' if bearer_token else 'none'}")
+    refresh_token = os.environ.get("STRESS_TEST_REFRESH_TOKEN")
+    refreshing_token = None
+    if refresh_token:
+        token_url = os.environ.get(
+            "STRESS_TEST_TOKEN_URL",
+            "http://127.0.0.1:8180/realms/fluxo-dev/protocol/openid-connect/token",
+        )
+        client_id = os.environ.get("STRESS_TEST_CLIENT_ID", "fluxo-caixa-web-dev")
+        refreshing_token = RefreshingBearerToken(token_url, client_id, refresh_token)
+    authentication_configured = bool(bearer_token or refreshing_token)
+    if refreshing_token:
+        print("Authentication: Bearer token refresh configured")
+    else:
+        print(f"Authentication: {'Bearer token configured' if bearer_token else 'none'}")
     if args.profile == "nfr-perf-01":
         print("Expected: 50 req/s x 1800s; service errors <= 1%; p95 <= 500ms; p99 <= 1000ms; responses 2xx.")
     else:
         print("Pass criterion: HTTP 2xx error rate <= 5% (latency target not specified).")
     stages = []
     for rate in rates:
-        stage = run_stage(args.url, rate, args.duration, args.timeout, bearer_token)
+        stage = run_stage(args.url, rate, args.duration, args.timeout, bearer_token, refreshing_token)
         stages.append(stage)
         if not stage["passed_error_rate_limit"]:
             break
@@ -207,7 +265,8 @@ def main() -> int:
         report = {
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "endpoint": redact_url(args.url),
-            "authentication_configured": bool(bearer_token),
+            "authentication_configured": authentication_configured,
+            "token_refresh_configured": bool(refreshing_token),
             "timeout_seconds": args.timeout,
             "error_rate_limit": 0.05,
             "profile": args.profile,

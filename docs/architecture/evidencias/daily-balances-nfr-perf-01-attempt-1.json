@@ -1,0 +1,49 @@
+{
+  "authentication_configured": true,
+  "endpoint": "http://127.0.0.1:8000/api/v1/daily-balances?from=2026-11-05&to=2026-12-04&per_page=31",
+  "error_rate_limit": 0.05,
+  "expected_criteria": {
+    "duration_seconds": 1800,
+    "http_status_required": "2xx",
+    "latency_p95_ms_max": 500,
+    "latency_p99_ms_max": 1000,
+    "offered_requests_per_second": 50,
+    "service_error_rate_max": 0.01
+  },
+  "failure_analysis": "The local .env rate limit was 3000/minute, equal to the offered 50 req/s. 23 requests received HTTP 429; latency and service-error SLOs passed. This first attempt is retained as evidence of the local configuration mismatch.",
+  "generated_at": "2026-12-04T13:42:09.323744+00:00",
+  "local_rate_limit_per_minute": 3000,
+  "profile": "nfr-perf-01",
+  "result": "FAIL",
+  "stages": [
+    {
+      "completed_requests": 90000,
+      "completed_requests_per_second": 49.998,
+      "duration_seconds": 1800,
+      "elapsed_seconds": 1800.055,
+      "error_rate": 0.000256,
+      "failed_requests": 23,
+      "latency_ms": {
+        "p50": 22.859,
+        "p95": 32.377,
+        "p99": 41.578
+      },
+      "offered_requests_per_second": 50,
+      "passed_2xx_check": false,
+      "passed_error_rate_limit": true,
+      "passed_p95_slo": true,
+      "passed_p99_slo": true,
+      "passed_service_error_slo": true,
+      "planned_requests": 90000,
+      "service_error_rate": 0.0,
+      "service_failures": 0,
+      "status_counts": {
+        "200": 89977,
+        "429": 23
+      },
+      "successful_2xx_responses": 89977
+    }
+  ],
+  "timeout_seconds": 5.0,
+  "token_refresh_configured": true
+}

@@ -102,6 +102,14 @@ python3 dev-environment/stress_test.py \
 unset STRESS_TEST_BEARER_TOKEN
 ```
 
+Para ensaios mais longos que a validade do access token, configure também
+`STRESS_TEST_REFRESH_TOKEN` com um refresh token da mesma sessão OIDC. O
+gerador renova o access token 30 segundos antes do vencimento e acompanha a
+rotação do refresh token em memória. Para o Keycloak deste ambiente, o endpoint
+e o client ID locais já são os padrões; em outro IdP, informe
+`STRESS_TEST_TOKEN_URL` e `STRESS_TEST_CLIENT_ID`. Nenhum token é impresso ou
+gravado no relatório.
+
 O perfil reproduzível do requisito NFR-PERF-01 aplica 50 req/s por 30 minutos
 e valida: todas as respostas 2xx, erro de serviço ≤ 1% (5xx, timeout e erro de
 rede), p95 ≤ 500 ms e p99 ≤ 1 s. Ele para com código diferente de zero quando
