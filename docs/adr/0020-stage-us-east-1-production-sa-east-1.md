@@ -21,7 +21,7 @@ O ambiente de produção atende usuários e requisitos operacionais no Brasil. O
 ## Consequências
 
 - Reduz o custo fixo estimado de NAT no Stage em cerca de US$ 103/mês ao substituir dois NATs em `sa-east-1` por um em `us-east-1`, antes do tráfego.
-- Compute agendado reduz horas faturáveis do Fargate; NAT e ALB ainda custam por hora enquanto provisionados. A estimativa vigente, detalhada em [`cost-estimate.md`](../operations/cost-estimate.md), quantifica ~US$ 93,18/mês no Stage para Fargate, RDS PostgreSQL Single-AZ e tarifa horária de dois NATs; ALB, tráfego processado, observabilidade e CI/CD permanecem a calcular. Stage usa duas AZs e dados sintéticos/anonimizados. Tráfego acima do volume inicial pode aumentar a fatura.
+- Compute agendado reduz horas faturáveis do Fargate; NAT e ALB ainda custam por hora enquanto provisionados. A estimativa vigente, detalhada em [`cost-estimate.md`](../operations/cost-estimate.md), é ~US$ 136/mês para Stage, ~US$ 895/mês para produção e ~US$ 35/mês de CI/CD compartilhado, total estimado de ~US$ 1.066/mês. Stage usa duas AZs e dados sintéticos/anonimizados. Os valores incluem premissas de horas, banco, volume de logs/tráfego e número de recursos; consumo acima dessas premissas pode aumentar a fatura.
 - A transferência entre regiões pode adicionar latência e custo quando componentes ou dados atravessarem regiões; manter o tráfego de cada ambiente local à sua região sempre que possível.
 - O Stage não comprova comportamento regional brasileiro; planejar um teste temporário em São Paulo quando esse requisito surgir.
 - Stage e DR não devem competir por capacidade/recursos na mesma região sem isolamento, limites e plano explícitos.
