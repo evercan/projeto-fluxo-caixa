@@ -24,8 +24,9 @@ produção.
 ## Resultados observados nesta execução
 
 - `python3 -m unittest discover -s dev-environment -p 'test_*.py' -v` — **2
-  testes passaram**, cobrindo bloqueio de destinos externos e redação de
-  credenciais no relatório do gerador.
+  testes passaram na validação anterior. Após incluir renovação OIDC, a suíte
+  passou novamente com **3 testes**, cobrindo renovação/rotação de token,
+  bloqueio de destinos externos e redação de credenciais.
 - `docker-compose -f backend/compose.yaml -f backend/compose.test.yaml run --rm
   test` — **29 testes, 95 assertions; passou** em PHP 8.4.28 com PostgreSQL.
 - `docker-compose -f backend/compose.yaml run --rm --no-deps app
@@ -35,11 +36,30 @@ produção.
 - Carga curta em readiness, 50 req/s por 10 segundos — **500/500 respostas
   200**, 0 falhas, throughput concluído de 50 req/s, p50 15,4 ms, p95 21,0 ms,
   p99 24,1 ms. Relatório bruto: [readiness-50rps-10s.json](evidencias/readiness-50rps-10s.json).
+- Fluxo browser/OIDC com Google Chrome headless — **aprovado**: SPA inicial,
+  redirecionamento para Keycloak, retorno por authorization code, estado
+  autenticado e seções de lançamentos/consolidados carregadas sem alerta.
+  Evidência: [oidc-browser-e2e.json](evidencias/oidc-browser-e2e.json).
+- Carga autenticada NFR-PERF-01 — **90.000/90.000 requisições em 30 minutos**
+  a 50 req/s no endpoint de consolidados. Houve 89.977 respostas 200 e 23
+  respostas 429 (0,026%); não houve 5xx nem falha de transporte. Latência
+  passou: p50 22,9 ms, p95 32,4 ms e p99 41,6 ms. O critério de respostas
+  exclusivamente 2xx **falhou**. Relatório: [tentativa 1](evidencias/daily-balances-nfr-perf-01-attempt-1.json).
+- Diagnóstico da tentativa: `backend/.env` limitava a rota a 3.000 req/min,
+  igual à taxa nominal de 50 req/s. O limitador por minuto não tinha margem para
+  a variação entre janelas e respondeu 429 a 23 solicitações. O padrão do
+  projeto é 6.000 req/min; o limite local original de 3.000 foi restaurado após
+  o ensaio. A segunda carga não foi executada.
+- Amostras de CPU, memória, rede e I/O dos containers: [série da tentativa 1](evidencias/daily-balances-resources-attempt-1.tsv).
+  A amostragem cobriu a maior parte do ensaio e seguiu por alguns minutos após
+  seu encerramento; não é uma série integral perfeitamente alinhada à janela.
 
-O ensaio de readiness mede resposta da API e consulta curta ao banco. Não mede
-`GET /api/v1/daily-balances`, autenticação, representatividade dos dados,
-saturação prolongada ou comportamento de produção. Portanto, esses números são
-um smoke test de capacidade local, não evidência de aprovação do NFR-PERF-01.
+O ensaio de readiness mede resposta da API e consulta curta ao banco. A carga
+autenticada de consolidados mede o endpoint protegido no Compose local, mas o
+resultado global falhou por rate limit e não comprova capacidade em produção.
+Mesmo com todos os critérios aprovados, a comprovação do NFR-PERF-01 requer
+ambiente representativo em `sa-east-1`, volume representativo e telemetria
+completa.
 
 ## Evidências ainda necessárias
 
@@ -55,8 +75,7 @@ um smoke test de capacidade local, não evidência de aprovação do NFR-PERF-01
 4. Antes de produção, apresentar evidência de configuração IAM de menor
    privilégio, TLS, gestão de secrets, backup/restore e exercícios de RPO/RTO.
 
-O perfil autenticado do gerador está descrito no
+O perfil autenticado e a renovação de access token estão descritos no
 [guia do ambiente local](../../dev-environment/README.md). O realm local emite
 access tokens com validade de 300 segundos e desabilita concessão direta de
-senha; para ensaios longos, é necessário fluxo de autenticação que renove o
-token durante o teste ou uma credencial de ensaio com renovação segura.
+senha; o ensaio usou Authorization Code + PKCE e refresh token rotativo.

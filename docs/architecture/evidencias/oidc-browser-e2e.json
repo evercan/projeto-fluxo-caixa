@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-12-04",
+  "result": "PASS",
+  "browser": "Google Chrome 158 headless",
+  "environment": {
+    "spa": "http://localhost:8080",
+    "identity_provider": "http://localhost:8180/realms/fluxo-dev"
+  },
+  "assertions": {
+    "spa_loaded_before_authentication": true,
+    "sign_in_opened_keycloak": true,
+    "authorization_code_pkce_returned_to_spa": true,
+    "authenticated_state_visible": true,
+    "ledger_and_balance_sections_loaded": true,
+    "api_alerts": []
+  },
+  "authenticated_profile_text": "Minha contaConta conectada",
+  "oidc_storage": {
+    "storage": "sessionStorage",
+    "key": "0-fluxo-caixa-web-dev",
+    "access_token_field_present": true,
+    "refresh_token_field_present": true,
+    "token_values_recorded": false
+  },
+  "notes": [
+    "Browser returned to the SPA after Keycloak authorization-code flow.",
+    "Authenticated dashboard loaded account data without an API alert.",
+    "Tokens and credentials are excluded from this evidence."
+  ]
+}

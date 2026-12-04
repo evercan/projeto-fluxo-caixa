@@ -7,14 +7,14 @@ desenho ou teste unitário isolado não prova capacidade operacional.
 | --- | --- | --- | --- |
 | Capacidades e domínios | Mapa de capacidades/domínios no [System Blueprint](../system-blueprint-overview.md) e componentes no [C4 L3](../architecture/c4/level-3-api-components.md). | Revisão de produto/arquitetura e alinhamento formal da fronteira dos módulos. | Documentado; aprovação organizacional não informada. |
 | Requisitos funcionais e não funcionais | [Features](../features/README.md), [NFRs](non-functional.md), [OpenAPI](../api/openapi.yaml) e objetivos operacionais em ADR-0017. | Executar ensaios e exercícios para comprovar SLOs, RPO/RTO e perda máxima. | Definidos; evidência operacional pendente. |
-| Frontend | SPA com formulários, consulta e estados; specs de domínio, serviço, interceptor e dashboard, incluindo rótulos de formulário e anúncio de erro. | Fluxo de navegador/OIDC contra o IdP de desenvolvimento e auditoria WCAG automatizada completa. | Implementado; CI gera coverage. Sem E2E real de OIDC; teste semântico de acessibilidade cobre apenas o formulário principal. |
+| Frontend | SPA com formulários, consulta e estados; specs de domínio, serviço, interceptor e dashboard, incluindo rótulos de formulário e anúncio de erro. Fluxo browser/OIDC real registrado em [`oidc-browser-e2e.json`](../architecture/evidencias/oidc-browser-e2e.json). | Auditoria WCAG automatizada completa e browser E2E além do login/dashboard. | Login Authorization Code + PKCE no Chrome headless voltou do Keycloak, exibiu conta conectada e carregou áreas de lançamentos/consolidados sem alerta. O teste semântico de acessibilidade cobre apenas o formulário principal. |
 | API de lançamentos/consolidado | Rotas autenticadas, validação, scopes, paginação e contrato OpenAPI. Testes de autorização de escrita e leitura do consolidado. | Exercitar contrato completo e persistência PostgreSQL juntos, incluindo todos os erros documentados. | Implementado; cobertura de integração HTTP/PostgreSQL parcial. |
 | Persistência e cálculo | PostgreSQL, migration, decimal fixo, outbox e projeção diária. Testes de replay, colisão de chave, rollback da outbox e isolamento por conta. | Teste de concorrência real de idempotência e carga com volume representativo. | Parcial; corrida concorrente não demonstrada. |
 | Evento e resiliência | Outbox atômica, worker independente, retries, dead-letter e comando de replay; contrato em [`docs/events/`](../events/README.md). Testes PG cobrem worker parado, colisão/replay idempotente e dead-letter/requeue. | Executar os casos no PostgreSQL e observar falha/recuperação do processo com métricas. | Implementado localmente; novos casos ainda aguardam execução. Não há broker externo: PostgreSQL outbox é a fila durável. |
 | Segurança | OIDC/JWKS, scopes, claim de conta, CORS e rate limits; testes RS256, scope e isolamento; pipeline de produção define SonarQube SAST e OWASP ZAP DAST. | Executar PHPUnit, E2E com IdP, SAST/DAST em stage, rotação de chave, TLS e secrets geridos. | Código/testes documentados; execução do backend e scans de segurança ainda pendentes. |
 | Observabilidade | Compose local, logs JSON, métricas de outbox e HTTP, painéis e regras de alertas. | Spans OTLP API→outbox worker, métricas de saturação e destino de notificação externo. | Parcial; alertas são locais e tracing distribuído não está instrumentado. |
-| 50 req/s e até 5% de perda | Gerador loopback pode chamar `GET /api/v1/daily-balances` com Bearer token e gravar JSON com taxa, códigos, falhas e p50/p95/p99; testes garantem loopback e redação de credenciais no relatório. | Executar com duração e volume acordados; anexar CPU/memória, banco, backlog e idade da outbox. | Ferramenta pronta e testada; requisito de capacidade não comprovado sem relatório de execução. |
-| Testes obrigatórios | PHPUnit unit/feature e PostgreSQL; specs frontend. CI configura execução e publicação de artefatos de coverage de frontend e backend. | Executar workflow e revisar cobertura de linhas/branches; completar concorrência e falhas restantes. | Frontend: 16 testes passam, 100% linhas e 65,82% branches nesta execução. Backend: execução pendente de acesso ao daemon Docker. |
+| 50 req/s e até 5% de perda | Gerador autenticado chama `GET /api/v1/daily-balances`, renova access token e registra status, taxa e latências; relatório da tentativa e amostras locais em [`evidencias`](../architecture/evidencias-validacao-arquitetura.md). | Repetir sem 429 após corrigir o rate limit local e comprovar em ambiente representativo em `sa-east-1`, com telemetria completa. | Tentativa local de 50 req/s por 30 min completou 90.000 solicitações: 89.977 HTTP 200, 23 HTTP 429, p95 32,4 ms, p99 41,6 ms. Latência/erro de serviço passaram; requisito de respostas 2xx falhou porque o `.env` local limitava a rota em 3.000/min. Nova carga não executada. |
+| Testes obrigatórios | PHPUnit unit/feature e PostgreSQL; specs frontend. CI configura execução e publicação de artefatos de coverage de frontend e backend. | Executar workflow completo e revisar cobertura de linhas/branches; completar concorrência e falhas restantes. | Nesta revisão: backend PostgreSQL, 29 testes/95 assertions; Pint PSR-12, 69 arquivos; gerador, 3 testes. Frontend: execução anterior documentada abaixo; cobertura de concorrência e CI completo ainda pendentes. |
 | Documentação e diagramas | README, blueprint, C4, features, NFRs, OpenAPI, eventos, ADRs, operação e custos. | Validar comandos em checkout limpo e publicar no repositório público do desafio. | Documentado; publicação depende de definir/autorização de destino GitHub público. |
 | Arquitetura de transição | Não há legado descrito no escopo. | Nenhuma para a entrega greenfield; iniciar desenho se surgir migração de legado. | Não aplicável ao escopo atual. |
 | Custos | Estimativa fechada em [`cost-estimate.md`](../operations/cost-estimate.md), com produção US$ 1.050, pré-produção US$ 525 e GitHub Actions US$ 120. | Confirmar consumo real após ensaio e revisar se tráfego, impostos ou DR forem adicionados. | Documentado; validação de consumo real pendente. |
@@ -28,15 +28,19 @@ desenho ou teste unitário isolado não prova capacidade operacional.
   execução isolada; a execução completa com coverage excedeu o limite do
   sandbox.
 - Ferramenta de carga: `python3 -m unittest discover -s dev-environment -p
-  'test_*.py' -v` — 2 testes passaram.
+  'test_*.py' -v` — 3 testes passaram, incluindo refresh/rotação OIDC e redação
+  de credenciais.
 - Frontend: `npm run build` — build de produção concluído.
 - Infraestrutura: `docker-compose -f backend/compose.yaml -f
   backend/compose.test.yaml config` e parse do workflow CI concluídos.
-- Backend: suítes PHPUnit não executadas. O sandbox negou acesso ao daemon
-  Docker e as dependências Composer não estão instaladas localmente. `php8.4 -l`
-  validou a sintaxe dos três arquivos de teste alterados. Execute a suíte pela
-  CI ou em ambiente com Docker/PHP 8.4.
-- Carga: não executada; requer stack local, token OIDC e dados representativos.
+- Backend PostgreSQL: `docker-compose -f backend/compose.yaml -f
+  backend/compose.test.yaml run --rm test` — 29 testes/95 assertions passaram.
+- Backend PSR-12: `docker-compose -f backend/compose.yaml run --rm --no-deps
+  app vendor/bin/pint --test --preset=psr12` — 69 arquivos passaram.
+- Carga: 90.000 requisições autenticadas em 30 min. O resultado global falhou
+  por 23 respostas 429; os percentis e o erro de serviço ficaram dentro das
+  metas. A causa observada foi limite local de 3.000/min. A segunda execução
+  não foi iniciada.
 
 ## Critério para considerar a entrega demonstrada
 
