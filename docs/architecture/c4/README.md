@@ -7,7 +7,7 @@ Para uma visão consolidada de apresentação, com fluxos, contratos e
 apontamentos sobre decisões pendentes, consulte a
 [Arquitetura de solução — Fluxo de Caixa Diário](../arquitetura-solucao.md).
 
-Arquivo editável para apresentação no Draw.io: [fluxo-caixa-c4.drawio](fluxo-caixa-c4.drawio).
+Arquivo editável para apresentação no Draw.io: [fluxo-caixa-c4.drawio](fluxo-caixa-c4.drawio).\n\nO arquivo utiliza componentes nativos da AWS para representar a infraestrutura do sistema.
 
 | Nível | Diagrama | Escopo |
 | --- | --- | --- |
