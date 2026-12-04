@@ -7,6 +7,8 @@ Para uma visão consolidada de apresentação, com fluxos, contratos e
 apontamentos sobre decisões pendentes, consulte a
 [Arquitetura de solução — Fluxo de Caixa Diário](../arquitetura-solucao.md).
 
+Arquivo editável para apresentação no Draw.io: [fluxo-caixa-c4.drawio](fluxo-caixa-c4.drawio).
+
 | Nível | Diagrama | Escopo |
 | --- | --- | --- |
 | 1 | [Contexto do sistema](level-1-system-context.md) | Pessoas, sistema de fluxo de caixa e sistemas externos. |
