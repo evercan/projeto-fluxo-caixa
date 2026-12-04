@@ -6,55 +6,123 @@ A arquitetura vigente é AWS como único provedor, ECS/Fargate como execução
 padrão e GitHub Actions para CD, conforme [ADR-0019](../adr/0019-aws-ecs-e-github-actions.md).
 Produção usa `sa-east-1` (São Paulo) e stage usa `us-east-1` (N. Virginia), isolados por conta/rede. Stage opera em duas AZs e pode ser agendado para horário comercial; a região de recuperação deve ser decidida separadamente, pois stage em Virginia não equivale a DR.
 
-## Resumo mensal de planejamento
+## Revisão após evidência de carga
 
-Esta é a estimativa fechada adotada para o projeto, em USD/mês, sem faixas.
-Produção fica em `sa-east-1`; Stage fica em `us-east-1`, em duas AZs, com capacidade de pré-produção e execução do ECS por 176 horas mensais (8 horas por dia em 22 dias úteis).
-Stage usa o menor RDS Single-AZ definido para o cenário e não mantém backup.
+Os totais anteriores (produção US$ 1.050, Stage US$ 525 e GitHub Actions
+US$ 120) não são uma estimativa fechada validada: faltam classes, volume de
+storage, retenção, tráfego e cálculo regional reproduzível. Os valores abaixo
+substituem o total de US$ 1.575 como referência de planejamento; não representam
+fatura nem cotação. Produção permanece sem total até aprovar sizing e HA.
 
-| Ambiente | Valor mensal | Composição |
+O ensaio local autenticado executou 90.000 requisições em 30 minutos a 50 req/s.
+P95/P99 foram 32,4/41,6 ms; não houve 5xx nem falhas de transporte, mas houve
+23 respostas 429 porque o limite local estava em 3.000/min. Portanto o ensaio
+falhou no critério de todas as respostas 2xx. A série local registrou PostgreSQL
+em cerca de 33–40% de CPU durante o ensaio e 25–29 MiB de memória; esses números
+ajudam a descartar saturação evidente nesse conjunto de dados, mas não podem ser
+convertidos diretamente em vCPU/RAM de RDS ou Aurora. O arquivo não contém
+métricas de conexões ativas, latência de query, IOPS nem lag da outbox.
+
+### Custos identificáveis com as premissas atuais
+
+| Item Stage | Cálculo mensal de referência | Status |
 | --- | ---: | --- |
-| Produção | **US$ 1.050** | ECS/Fargate, RDS PostgreSQL Multi-AZ, 3 NAT Gateways, ALB, Redis, observabilidade, armazenamento e tráfego inicial. |
-| Stage/Pré-produção | **US$ 525** | ECS/Fargate com 2 tasks de API e worker, RDS PostgreSQL menor Single-AZ, 2 NAT Gateways, ALB, observabilidade e armazenamento. Sem backup de RDS. |
-| GitHub Actions compartilhado | **US$ 120** | Controller pequeno, disco, retenção de artefatos e agents efêmeros. |
-| **Total mensal** | **US$ 1.575** | Produção + Stage/Pré-produção + GitHub Actions. |
+| ECS/Fargate: 2 API (1 vCPU/2 GB cada) + 1 worker (0,25 vCPU/0,5 GB), Linux/x86, 176 h | **US$ 19,55** | Recalculado pelas taxas publicadas para `us-east-1`; exclui tráfego, ALB, logs e eventuais adicionais de armazenamento. |
+| RDS PostgreSQL `db.t4g.small`, Single-AZ | **~US$ 7,93** com 176 h de compute + 20 GB de storage por mês | Comparação indicativa: compute a US$ 0,032/h (~US$ 5,63) e storage gp3 a ~US$ 0,115/GB-mês (~US$ 2,30). Confirmar no Calculator; sem tráfego, backup extra ou impostos. |
+| Aurora PostgreSQL Serverless v2, Standard | **US$ 10,56 de compute** a 0,5 ACU por 176 h + ~US$ 2 de storage para 20 GB; I/O à parte | Alternativa mais elástica, mas estimada em pelo menos ~US$ 12,56 no período ativo, antes de I/O e picos. A tarifa de compute é US$ 0,12/ACU-h em `us-east-1`. |
+| 2 NAT Gateways | US$ 66 (premissa antiga) | Revalidar tarifa atual e tráfego no Pricing Calculator; gateways continuam cobrando quando tasks estão desligadas. |
+| ALB + LCU | US$ 30 (premissa antiga) | Revalidar tráfego e LCU no Pricing Calculator. |
+| Logs/storage/serviços auxiliares | US$ 119 (premissa agregada) | Não decomposto; precisa de retenção e volumes para confirmar. |
 
-Usando R$ 5,50 por dólar, o total de planejamento é **R$ 8.663/mês**.
-Esse câmbio serve apenas para conversão da estimativa.
+Com as premissas antigas de NAT, ALB e serviços auxiliares, o subtotal conhecido
+de Stage antes do banco é **US$ 234,55** (Fargate + NAT + ALB + serviços
+auxiliares). Com as referências acima, o subtotal seria aproximadamente **US$
+242,48 com RDS** ou **US$ 247,11 com Aurora**. A diferença favorece RDS em
+cerca de US$ 4,63/mês sob essas horas/volumes. Esses totais ainda carregam os
+US$ 66 de NAT, US$ 30 de ALB e US$ 119 de serviços auxiliares não revalidados;
+logo, não são uma cotação final. Os US$ 150 anteriormente atribuídos ao RDS não têm
+composição que os sustente e foram retirados como preço validado.
 
-### Composição e principais premissas
+### PostgreSQL gerenciado ou Aurora
 
-| Item | Stage (USD/mês) | Produção (USD/mês) | Premissa usada |
-| --- | ---: | ---: | --- |
-| ECS/Fargate — API + worker | 160 | 320 | Stage: API (1 vCPU/2 GB) + worker (0,25 vCPU/0,5 GB), 176 h/mês; preços Fargate Linux/x86 em us-east-1. Prod: 2 tasks API + 1 worker; faixa contempla alguma escala. |
-| RDS PostgreSQL + storage/backups | 150 | 260 | Stage: menor instância Single-AZ, storage e sem backup. Prod: Multi-AZ, storage e retenção operacional. |
-| NAT Gateway + processamento | 66 | 245 | Stage: 2 gateways em us-east-1 ligados 730 h; referência US$ 0,045/h e US$ 0,045/GB. Prod: 3 gateways em sa-east-1. Egress pode ser adicional. |
-| ALB + LCU | 30 | 45 | Um balanceador por ambiente, pouco tráfego; LCU varia com conexões/bytes/regras. |
-| Redis/ElastiCache | 0 | 90 | Stage pode omitir se não precisar de estado compartilhado; produção inclui instância pequena para rate limit/JWKS. |
-| GitHub Actions | — | 120 compartilhado | Controller persistente e agents efêmeros de uso previsto. |
-| Logs, métricas, artifacts, S3/CDN, ECR, KMS/secrets | 119 | 90 | Retenção inicial moderada, assets e imagens pequenos; WAF externo não incluso. |
+**Recomendação atual: manter RDS PostgreSQL no Stage e produção.** O código e os
+testes usam PostgreSQL padrão, não há requisito demonstrado de escalabilidade
+elástica do banco ou de leitura distribuída, e a carga existente não saturou o
+PostgreSQL local. Para Stage, agendar também a parada do RDS fora do expediente
+é uma forma simples de reduzir horas de compute; storage e snapshots continuam
+cobrados. No cenário de 176 h e 20 GB, RDS `db.t4g.small` fica em torno de
+US$ 7,93, comparado a pelo menos US$ 12,56 para Aurora Serverless v2 (0,5 ACU,
+176 h e 20 GB), sem I/O. A economia indicativa do RDS é ~US$ 4,63/mês; por isso
+Aurora não se justifica por preço no Stage atual. Aurora só deve ser reconsiderado
+se auto-pause reduzir significativamente as horas efetivas ou se autoscaling/HA
+resolverem requisito demonstrado que RDS não atenda. Como a aplicação pode abrir até 10 conexões PHP-FPM por task (duas
+tasks) mais a conexão do worker, dimensionar o limite do banco para pelo menos
+21 conexões da aplicação, além de administração e margem, e monitorar
+`DatabaseConnections`.
 
-Na composição fechada, três NAT Gateways de produção representam **US$ 245/mês**, incluindo processamento inicial previsto. Stage com dois NATs em us-east-1 soma **US$ 66/mês** se mantido por 730 h. Cada GB processado pelo NAT tem tarifa regional; transferência inter-regional e internet podem somar custos. Avaliar VPC endpoints após medir serviços acessados.
+Aurora Serverless v2 merece cotação se o Stage passar longos períodos sem uso
+ou se a demanda do banco variar bastante. Com mínimo de 0,5 ACU e auto-pause
+suportado pela versão/região escolhida, pode deixar de cobrar compute durante a
+pausa; em 176 horas ativas, o mínimo de compute estimado é US$ 10,56, antes de
+storage, I/O e picos. Se ficar ativo 730 h, o mínimo de compute seria US$ 43,80
+antes desses itens. O valor de 0,5 ACU corresponde aproximadamente a 1 GiB de
+memória. Para Stage agendado, RDS interrompido fora do horário tende a ser mais
+simples e mais barato sob a hipótese de 176 h; Aurora não é adotado. Para produção,
+Multi-AZ e RPO/RTO continuam requisitos a decidir; Aurora não é automaticamente
+mais econômico que RDS Multi-AZ.
+
+### Dimensionamento do banco a partir da evidência
+
+- Não repetir a carga por causa desta revisão. O teste existente já mostra
+  latência baixa e PostgreSQL local sem saturação aparente para o dataset
+  exercitado; o resultado geral continua **FAIL** por 23 respostas 429.
+- Não aumentar o banco com base em CPU do host ou na amostra local. Antes de
+  fechar tamanho de RDS/Aurora, medir em Stage: conexões, CPU, memória livre,
+  latência de leitura/escrita, IOPS/throughput, locks, consultas lentas e idade
+  da outbox. O ensaio local não mediu esses indicadores de serviço gerenciado.
+- O pool PHP-FPM configura `pm.max_children = 10`; com duas tasks API há até 20
+  processos capazes de usar conexões, além do worker. Não há pool de conexões
+  explícito na configuração Laravel. Configurar `max_connections` considerando
+  concorrência, margem administrativa e limite da classe; considerar RDS Proxy
+  apenas se métricas mostrarem churn/saturação de conexões, pois ele adiciona
+  custo.
+- Validar `EXPLAIN (ANALYZE, BUFFERS)` com volume representativo para as consultas
+  de saldo, lançamentos e varredura da outbox. Os índices atuais existem, mas
+  não há plano de execução registrado na evidência de carga.
+- Ativar alarmes para `DatabaseConnections`, `CPUUtilization`,
+  `FreeableMemory`, `FreeStorageSpace`, `ReadLatency` e `WriteLatency`; em
+  Aurora, acompanhar também `ServerlessDatabaseCapacity` e
+  eventos de auto-pause/resume.
+
+### Composição de produção pendente
+
+Os valores detalhados antigos por componente foram retirados da estimativa
+validada: não havia classes/volumes que reproduzissem os valores de RDS e
+Fargate. Para produção, contabilizar duas tasks API de 1 vCPU/2 GB como piso
+proposto, worker de 0,25 vCPU/0,5 GB como hipótese inicial, horas ligadas,
+autoscaling, RDS Multi-AZ ou Aurora, três NATs (topologia atual proposta), ALB,
+Redis, armazenamento, retenção de 35 dias para PITR e tráfego real. Os valores
+devem sair do AWS Pricing Calculator por região antes de manter um total mensal.
+Três NAT Gateways em São Paulo têm parcela horária relevante mesmo sem tráfego;
+reavaliar a necessidade de um NAT por AZ e VPC endpoints com o desenho de
+egress. Não remover redundância de rede de produção sem revisar disponibilidade.
 
 ## Stage/Pré-produção em horário comercial na Virginia
 
-O valor fechado do Stage/Pré-produção é **US$ 525/mês**, equivalente a 50% do custo de produção.
+O custo de compute Fargate recalculado é **US$ 19,55/mês** para duas tasks de
+API (1 vCPU/2 GB cada) e uma task worker (0,25 vCPU/0,5 GB), por 176 horas. O
+valor anterior de US$ 160 foi removido porque não corresponde às taxas e horas
+descritas. Para o banco, a comparação indicativa é RDS PostgreSQL `db.t4g.small`
+Single-AZ por ~US$ 7,93 (176 h e 20 GB) versus Aurora Serverless v2 por pelo
+menos ~US$ 12,56 (0,5 ACU, 176 h e 20 GB, sem I/O). RDS permanece recomendado;
+confirmar as duas opções no AWS Pricing Calculator antes de aprovar orçamento.
 
-| Item | Valor mensal |
-| --- | ---: |
-| ECS/Fargate: 2 tasks API + worker, 176 h | US$ 160 |
-| RDS PostgreSQL menor Single-AZ | US$ 150 |
-| 2 NAT Gateways em us-east-1 | US$ 66 |
-| ALB e LCUs | US$ 30 |
-| Logs, storage e serviços auxiliares | US$ 119 |
-| Redis | US$ 0 |
-| Backup do RDS | US$ 0 |
-
-O Stage não possui backup gerenciado nem retenção de snapshots neste cenário. A capacidade foi mantida próxima de pré-produção para permitir testes de integração, carga, observabilidade e comportamento operacional sem reduzir excessivamente os recursos.
-Ele deve usar dados sintéticos ou anonimizados. O NAT e o ALB permanecem
-provisionados durante o mês; por isso continuam cobrando por hora mesmo quando
-as tasks estão desligadas. O custo de tráfego acima do volume inicial pode
-aumentar a fatura.
+Agendar API, worker e RDS em conjunto pode reduzir compute. RDS parado continua
+cobrando storage e snapshots; Aurora Serverless v2 pode pausar compute se a
+versão e região suportarem auto-pause. NAT e ALB permanecem provisionados e
+cobrando por hora enquanto não forem removidos. Stage deve usar dados sintéticos
+ou anonimizados. O custo de tráfego acima do volume inicial pode aumentar a
+fatura.
 
 ### Quando usar o stage agendado
 
@@ -62,24 +130,28 @@ Use o stage econômico em Virginia para validações funcionais e demonstraçõe
 
 O desafio anexado exige repositório público, documentação e testes, mas não exige manter uma implantação cloud disponível continuamente. Para apresentar a solução, Docker Compose local e CI podem demonstrar a implementação sem custo recorrente de ambiente cloud. A estimativa de produção deve ficar identificada como cenário futuro condicionado a requisitos e aprovação.
 
-GitHub Actions está incluído no total apenas como hipótese de CD compartilhado. O desafio anexado não exige operar uma instalação dedicada de GitHub Actions. Se a organização já possuir uma instância compartilhada, contabilizar somente o custo incremental de agents e armazenamento; caso GitHub Actions não seja requisito da vaga/organização, removê-lo do cenário mínimo.
+O valor anterior de GitHub Actions (US$ 120/mês) era uma hipótese de CD
+compartilhado e não integra os subtotais revisados. O desafio anexado não exige
+operar uma instalação dedicada. Se a organização já possuir uma instância
+compartilhada, contabilizar somente o custo incremental de agents e
+armazenamento; caso contrário, deixar fora do cenário mínimo.
 
 Referências operacionais: [ações programadas do ECS](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/scheduled-action-create-policy.html), [parada temporária de instâncias RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_StopInstance.html) e [cobrança de NAT Gateways](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html).
 
 ### Recuperação regional opcional
 
-Recuperação regional não está incluída no total fechado de US$ 1.575/mês. O Stage
+Recuperação regional não está incluída em um total mensal validado. O Stage
 em Virginia não é DR. Qualquer réplica, backup cross-region, compute de
 contingência ou exercício de failover deve ser orçado como mudança separada.
 
-## Itens fora do valor fechado
+## Itens ainda sem custo calculado
 
 | Componente | Premissa que precisa ser definida |
 | --- | --- |
 | ECS/Fargate — API | CPU/memória por task, mínimo de 2 tasks prod, autoscaling e horas ligadas. |
 | ECS/Fargate — worker | CPU/memória, número mínimo de tasks e escala a partir de backlog/idade da outbox. |
 | GitHub Actions | Compute/storage do controller persistente, agents efêmeros, backup e retenção de artefatos. Não requer cluster Kubernetes. |
-| RDS PostgreSQL | Classe, storage, Multi-AZ, backups/PITR, conexões, stage e eventual recuperação regional. |
+| RDS PostgreSQL ou Aurora | Classe/ACUs, storage, Multi-AZ, backups/PITR, conexões, horas de stage e eventual recuperação regional. |
 | ALB, VPC e NAT | Requisições, transferência, sub-redes privadas e estratégia de egress/NAT. |
 | ECR | Armazenamento de imagens, retenção e replicação regional se aprovada. |
 | S3 + CloudFront | Volume de assets, requests e egress; API financeira não deve ser cacheada. |
@@ -89,13 +161,14 @@ contingência ou exercício de failover deve ser orçado como mudança separada.
 | Recuperação regional | RDS replica/PITR, imagens/configuração e compute ECS sob demanda em `us-east-1`, dimensionados pelo RPO/RTO aprovado. |
 | Segurança de release | GitHub Actions agents para SBOM, scan de imagens e ZAP; SonarQube self-managed somente se aprovado, com banco/storage próprios. |
 
-## Limites do valor fechado
+## Limites da estimativa revisada
 
 1. **Stage econômico:** horários de execução limitados quando permitido,
-   capacity reduzida, sem dados reais; não usar para comprovar NFR de carga se
-   não tiver sizing equivalente à produção.
-2. **Produção inicial:** ECS/Fargate multi-AZ, RDS conforme disponibilidade
+   capacidade reduzida e sem dados reais. O ensaio local não comprova NFR de
+   banco gerenciado nem sizing de produção.
+2. **Produção inicial:** ECS/Fargate multi-AZ, banco conforme disponibilidade
    aprovada, backups/PITR, logs com retenção acordada, GitHub Actions e alertas.
+   O total anterior de US$ 1.050 permanece não validado.
 3. **Continuidade regional:** adicionar recursos de recuperação apenas após
    aprovar RPO/RTO e executar exercício de restauração/failover.
 
@@ -113,14 +186,19 @@ um tamanho fixo de cluster.
 4. Aprovar orçamento e alarmes de custo antes de provisionar; comparar custo
    previsto com consumo observado após o ensaio.
 
-O baseline anterior multi-cloud Kubernetes/múltiplos provedores foi supersedido. O valor fechado desta versão é o baseline de planejamento adotado para a entrega. Consulte a [ADR-0017](../adr/0017-operacao-de-producao-aws.md)
+O baseline anterior multi-cloud Kubernetes/múltiplos provedores foi supersedido. Os custos desta revisão são parciais até que o AWS Pricing Calculator contenha sizing, horas, tráfego, storage e retenção aprovados. Consulte a [ADR-0017](../adr/0017-operacao-de-producao-aws.md)
 para o histórico e a [ADR-0019](../adr/0019-aws-ecs-e-github-actions.md) para a
 topologia vigente.
 
 ## Fontes e método
 
-Valores utilizados no cálculo em **2026-12-03**, on-demand, sem descontos
-contratuais. A AWS cobra Fargate pela CPU, memória e armazenamento alocados; o
+Valores consultados em **2026-12-04**, on-demand, sem descontos
+contratuais. Fargate foi calculado com as taxas Linux/x86 publicadas para
+`us-east-1` (CPU US$ 0,000011244/vCPU-s e memória US$ 0,000001235/GB-s), com
+20 GB de armazenamento efêmero incluído. Aurora Serverless v2 foi calculado com
+US$ 0,12/ACU-h para Aurora Standard em `us-east-1`; o RDS foi deixado pendente
+do calculator oficial porque a classe/tamanho/storage ainda precisam ser
+confirmados. A AWS cobra Fargate pela CPU, memória e armazenamento alocados; o
 ECS em si não tem taxa adicional quando executado em Fargate. RDS calcula por
 classe, horas, armazenamento e backups; implantação Multi-AZ cobra recursos do
 primário e standby. NAT cobra horas provisionadas e GB processados. ALB cobra
@@ -129,6 +207,7 @@ estimativa antes da compra:
 
 - [AWS Fargate pricing](https://aws.amazon.com/fargate/pricing/) e [Amazon ECS pricing](https://aws.amazon.com/ecs/pricing/).
 - [Amazon RDS for PostgreSQL pricing](https://aws.amazon.com/rds/postgresql/pricing/) e [cobrança de instâncias Multi-AZ](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_OnDemandDBInstances.html).
+- [Amazon Aurora pricing](https://aws.amazon.com/rds/aurora/pricing/) e [auto-pause do Aurora Serverless v2](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html).
 - [Amazon VPC pricing — NAT Gateway](https://aws.amazon.com/vpc/pricing/) e [fórmula de cobrança de NAT](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html).
 - [Elastic Load Balancing pricing](https://aws.amazon.com/elasticloadbalancing/pricing/).
 - [AWS Price List API e arquivos oficiais por região](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-the-aws-price-list-bulk-api-fetching-price-list-files-manually.html).
